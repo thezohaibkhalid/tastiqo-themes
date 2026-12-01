@@ -9,7 +9,7 @@
 //     allergen filter, booking flow, My rewards, promo code + rewards at
 //     checkout, QR table bar.
 //
-// Run: STOREFRONT=http://muhammad-ali.localhost:9200 API=http://localhost:9200 \
+// Run: STOREFRONT=http://zohaib-khalid.localhost:9200 API=http://localhost:9200 \
 //      FIXTURES=/path/to/e2e-fixtures EMAIL_LOG_DIR=/path/to/emails \
 //      node tests/e2e/storefront.e2e.js
 const { chromium } = require('playwright');
@@ -18,11 +18,11 @@ const fs = require('fs');
 const path = require('path');
 
 const THEME = path.resolve(__dirname, '..', '..');
-const SF = process.env.STOREFRONT || 'http://muhammad-ali.localhost:9200';
+const SF = process.env.STOREFRONT || 'http://zohaib-khalid.localhost:9200';
 const API = process.env.API || 'http://localhost:9200';
 const FIX = process.env.FIXTURES || '';
 const EMAILS = process.env.EMAIL_LOG_DIR || '';
-const OWNER = { email: process.env.OWNER_EMAIL || 'muhammadali.pk@gmail.com', password: process.env.OWNER_PASSWORD || 'TastiqoOwner2026!' };
+const OWNER = { email: process.env.OWNER_EMAIL || 'zohaibkhalid.pk@gmail.com', password: process.env.OWNER_PASSWORD || 'TastiqoOwner2026!' };
 const SHOTS = process.env.SHOTS || path.join(THEME, 'docs', 'screenshots');
 const PIN = { latitude: 24.8152, longitude: 67.0311, accuracy: 25 }; // Clifton, Karachi (fixture delivery area)
 const BLANK_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64');

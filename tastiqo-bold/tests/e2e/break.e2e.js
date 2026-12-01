@@ -9,7 +9,7 @@ const path = require('path');
 const http = require('http');
 
 const THEME = path.resolve(__dirname, '..', '..');
-const SF = process.env.STOREFRONT || 'http://muhammad-ali.localhost:9200';
+const SF = process.env.STOREFRONT || 'http://zohaib-khalid.localhost:9200';
 const API = process.env.API || 'http://localhost:9200';
 const EMAILS = process.env.EMAIL_LOG_DIR || '';
 const SHOTS = process.env.SHOTS || path.join(THEME, 'docs', 'screenshots');

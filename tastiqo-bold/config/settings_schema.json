@@ -1,11 +1,11 @@
 [
   {
     "name": "theme_info",
-    "theme_name": "Restisoft Bold",
+    "theme_name": "TapToBite Bold",
     "theme_version": "1.0.0",
-    "theme_author": "Restisoft",
-    "theme_documentation_url": "https://docs.restisoft.com/themes/tastiqo-bold",
-    "theme_support_url": "https://restisoft.com/support",
+    "theme_author": "TapToBite",
+    "theme_documentation_url": "https://docs.taptobite.com/themes/tastiqo-bold",
+    "theme_support_url": "https://taptobite.com/support",
     "editor_settings": "schema"
   },
   {
