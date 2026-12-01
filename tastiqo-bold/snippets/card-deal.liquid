@@ -13,7 +13,7 @@
     {%- if item.imageUrl.size > 0 -%}
       <img src="{{ item.imageUrl | escape }}" alt="" width="800" height="500" loading="lazy" decoding="async">
     {%- else -%}
-      <span class="tq-deal__ph" aria-hidden="true"></span>
+      <span class="tq-deal__ph" aria-hidden="true">{%- render 'dish-art', name: item.name -%}</span>
     {%- endif -%}
     <div class="tq-deal__badges">
       {%- if item.isSoldOut -%}<span class="tq-badge tq-badge--secondary">Sold out</span>

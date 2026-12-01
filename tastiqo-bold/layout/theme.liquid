@@ -1,5 +1,5 @@
 {%- comment -%}
-  TapToBite Bold — page shell.
+  Restisoft Bold — page shell.
 
   Colours: <html data-scheme="<preset>" data-mode="light|dark|auto">
   selects a preset palette from assets/theme.css; any colour the owner
@@ -61,7 +61,8 @@
   {%- elsif tq_page == 'collection' and collection and collection.description.size > 0 -%}{{ collection.description }}
   {%- elsif theme.seo_description.size > 0 -%}{{ theme.seo_description }}
   {%- elsif restaurant.description.size > 0 -%}{{ restaurant.description }}
-  {%- else -%}{{ restaurant.tagline }}{%- endif -%}
+  {%- elsif restaurant.tagline.size > 0 -%}{{ restaurant.tagline }}
+  {%- else -%}Order online from {{ restaurant.name }}{% if restaurant.city.size > 0 %} in {{ restaurant.city }}{% endif %}: see the menu, prices and opening hours, and order for delivery or pickup.{%- endif -%}
 {%- endcapture -%}
 {%- assign tq_desc = tq_desc | strip_html | strip | truncate: 160 -%}
 {%- assign tq_og_image = theme.seo_og_image -%}
@@ -97,6 +98,8 @@
   {%- if tq_favicon.size > 0 %}
   <link rel="icon" href="{{ tq_favicon | escape }}">
   <link rel="apple-touch-icon" href="{{ tq_favicon | escape }}">
+  {%- else %}
+  <link rel="icon" href="{{ 'favicon.svg' | asset_url }}" type="image/svg+xml">
   {%- endif %}
   <meta name="format-detection" content="telephone=no">
   <script>document.documentElement.className = document.documentElement.className.replace('no-js', 'js');</script>
@@ -162,6 +165,7 @@
 </head>
 <body class="tb-body tb-page--{{ tq_page | replace: '/', '-' | default: 'index' }}{% if tq_editor %} tb-in-editor{% endif %}">
   <a class="tb-skip" href="#main">Skip to content</a>
+  {% render 'table-bar' %}
   {%- assign tq_has_main = false -%}
   {%- unless tq_editor -%}
     {%- if content_for_layout contains '<!--tb:main-->' and content_for_layout contains '<!--tb:/main-->' -%}{%- assign tq_has_main = true -%}{%- endif -%}
@@ -199,10 +203,17 @@
     "is_open": {{ restaurant.is_open | json }},
     "ask_location": {% if theme.ask_location_first == false or tq_editor %}false{% else %}true{% endif %},
     "editor": {{ tq_editor | json }},
-    "quick_add_label": {{ theme.quick_add_label | default: 'Add' | json }}
+    "quick_add_label": {{ theme.quick_add_label | default: 'Add' | json }},
+    "today": {{ utils.today | json }},
+    "phone": {{ restaurant.phone | json | replace: '</', '<\/' }},
+    "map_picker_src": {{ 'map-picker.js' | asset_url | json }},
+    "map_tiles": {{ theme.map_tile_url | default: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png' | json }},
+    "map_attribution": {{ theme.map_tile_attribution | default: '© OpenStreetMap contributors' | json }},
+    "loyalty": {% if loyalty.enabled %}{ "enabled": true, "kind": {{ loyalty.kind | json }}, "unit": {{ loyalty.unit | json }}, "name": {{ loyalty.name | json | replace: '</', '<\/' }}, "max_redeem_percent": {{ loyalty.max_redeem_percent | if_nil: 0 | json }} }{% else %}null{% endif %}
   }
   </script>
   <script src="{{ 'theme.js' | asset_url }}" defer></script>
+  <script src="{{ 'features.js' | asset_url }}" defer></script>
   {%- if theme.custom_js.size > 0 %}
   <script>try { {{ theme.custom_js | replace: '</', '<\/' | raw }} } catch (e) { console.error('custom_js', e); }</script>
   {%- endif %}

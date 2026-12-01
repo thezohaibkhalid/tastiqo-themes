@@ -1151,7 +1151,7 @@ p  { margin: 0 0 1em; color: var(--cb-text); }
 }
 
 /* ===============================================================
-   TapToBite merchandising components (hero carousel, featured
+   Restisoft merchandising components (hero carousel, featured
    categories, product showcase, deals). Shared markup across themes;
    each theme maps --tq-* to its own design tokens above.
    =============================================================== */

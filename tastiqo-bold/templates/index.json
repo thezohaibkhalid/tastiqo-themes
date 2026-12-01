@@ -253,19 +253,56 @@
       "settings": {
         "layout": "tabs"
       }
+    },
+    "offers": {
+      "type": "offers-strip",
+      "settings": {
+        "layout": "strip",
+        "title": "Offers"
+      }
+    },
+    "meal-deals": {
+      "type": "meal-deals",
+      "settings": {
+        "title": "Meal deals",
+        "subtitle": "Pick your favourites, pay less."
+      }
+    },
+    "rewards": {
+      "type": "loyalty-explainer",
+      "settings": {
+        "layout": "steps"
+      }
+    },
+    "book": {
+      "type": "book-table",
+      "settings": {
+        "layout": "panel"
+      }
+    },
+    "gift-cards": {
+      "type": "gift-cards",
+      "settings": {
+        "layout": "split"
+      }
     }
   },
   "order": [
     "hero",
     "order-panel",
+    "offers",
     "categories",
     "deals",
+    "meal-deals",
     "popular",
+    "rewards",
     "tabs",
     "menu",
+    "book",
     "cta",
     "about",
     "reviews",
+    "gift-cards",
     "visit",
     "contact"
   ],

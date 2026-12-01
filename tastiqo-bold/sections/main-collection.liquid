@@ -11,12 +11,16 @@
   <div class="tb-container">
     {%- if collection -%}
       <nav class="tb-crumbs" aria-label="Breadcrumb"><ol role="list"><li><a href="/">Home</a></li><li><a href="/menu">Menu</a></li><li aria-current="page">{{ collection.title | escape }}</li></ol></nav>
+      {%- if s.show_banner -%}
+        {%- render 'category-banner', cat: collection, size: 'hero', heading_tag: 'h1', heading_id: 'tb-col-title', eager: true -%}
+      {%- else -%}
       <div class="tq-head tq-head--row">
         <div>
           <h1 class="tq-head__title" id="tb-col-title">{{ collection.title | escape }}</h1>
           {%- if collection.description.size > 0 -%}<p class="tq-head__sub">{{ collection.description | escape }}</p>{%- endif -%}
         </div>
       </div>
+      {%- endif -%}
       {%- if s.show_other_categories -%}
         <ul class="tb-chips" role="list" aria-label="Other categories">
           {%- for cat in menu_categories -%}{%- if cat.items.size > 0 -%}
@@ -51,6 +55,7 @@
       { "value": "list", "label": "List rows" }
     ] },
     { "type": "range", "id": "columns", "label": "Cards per row (desktop)", "min": 2, "max": 5, "step": 1, "default": 4 },
+    { "type": "checkbox", "id": "show_banner", "label": "Show the category banner", "default": true, "info": "The picture from Menu → category → Website banner (3:1 on computers, 4:3 on phones)." },
     { "type": "checkbox", "id": "show_other_categories", "label": "Show other categories as chips", "default": true }
   ],
   "presets": [ { "name": "Category page", "category": "Menu & deals", "settings": {} } ]

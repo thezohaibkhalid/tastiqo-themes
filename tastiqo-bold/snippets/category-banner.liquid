@@ -1,0 +1,33 @@
+{%- comment -%}
+  Category heading with the category's banner image (when it has one).
+
+  Banners are images only (owner decision): no text over the picture, no
+  generated artwork. The computer image is 3:1 (2400 × 800), the phone image
+  4:3 (1200 × 900); without a phone image, phones get a centre crop of the
+  computer image. The box has the exact ratio on each screen size, so there
+  is no layout shift. A category without a banner gets a plain heading.
+
+  Params: cat, size ('menu' | 'hero'), heading_tag ('h1' | 'h2' | 'h3'),
+  heading_id, eager (true for the first banner on the page), show_count,
+  show_description.
+{%- endcomment -%}
+{%- assign tq_b = cat.banner -%}
+{%- assign tq_ht = heading_tag | default: 'h3' -%}
+{%- assign tq_size = size | default: 'menu' -%}
+{%- if tq_b and tq_b.desktop_image.size > 0 -%}
+  <figure class="tb-cb tb-cb--{{ tq_size }}">
+    <picture>
+      <source media="(max-width: 767px)" srcset="{{ tq_b.mobile_image | image_srcset: '480,768,1200' | default: tq_b.mobile_image | escape }}" sizes="calc(100vw - 32px)" width="1200" height="900">
+      <img src="{{ tq_b.desktop_image | image_width: 1600 | escape }}" srcset="{{ tq_b.desktop_image | image_srcset: '960,1600,2400' | default: tq_b.desktop_image | escape }}" sizes="(min-width: 1312px) 1280px, calc(100vw - 32px)" alt="{{ cat.title | escape }}" width="2400" height="800"{% if eager %} fetchpriority="high"{% else %} loading="lazy"{% endif %} decoding="async">
+    </picture>
+  </figure>
+{%- endif -%}
+<div class="tb-menu__cathead{% if tq_size == 'hero' %} tb-menu__cathead--hero{% endif %}">
+  {%- if tq_size == 'hero' -%}
+    <{{ tq_ht }} class="tq-head__title"{% if heading_id.size > 0 %} id="{{ heading_id }}"{% endif %}>{{ cat.title | escape }}</{{ tq_ht }}>
+    {%- if cat.description.size > 0 -%}<p class="tq-head__sub">{{ cat.description | escape }}</p>{%- endif -%}
+  {%- else -%}
+    <{{ tq_ht }} class="tb-menu__cattitle"{% if heading_id.size > 0 %} id="{{ heading_id }}"{% endif %}>{{ cat.title | escape }}{% if show_count %} <span class="tb-menu__count">{{ cat.items.size }}</span>{% endif %}</{{ tq_ht }}>
+    {%- if show_description and cat.description.size > 0 -%}<p class="tb-menu__catdesc">{{ cat.description | escape }}</p>{%- endif -%}
+  {%- endif -%}
+</div>

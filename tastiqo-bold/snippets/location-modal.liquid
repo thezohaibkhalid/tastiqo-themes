@@ -14,6 +14,9 @@
         <button type="button" role="radio" aria-checked="false" class="tb-toggle__opt" data-tb-set-mode="pickup">{% render 'icon', name: 'store' %} Pickup</button>
       </div>
       <div data-tb-loc-delivery>
+        <button type="button" class="tb-placebtn tb-placebtn--locate" data-tb-loc-locate>{% render 'icon', name: 'locate' %}<span><strong>Use my current location</strong><br><span class="tb-fine">Find your area with a map pin</span></span></button>
+        <p class="tb-fine" data-tb-loc-locate-status role="status" aria-live="polite"></p>
+        <p class="tb-divider"><span>or choose</span></p>
         <label class="tb-field"><span class="tb-field__label">City</span>
           <select data-tb-city><option value="">Loading…</option></select>
         </label>

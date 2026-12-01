@@ -1,0 +1,49 @@
+{%- comment -%}
+  Live offers and happy hours (uk-loyalty contract: promotions.offers[],
+  promotions.happy_hours[]). Discount codes are never listed. Hidden when
+  promotions are off or there is nothing to show.
+  layout: cards | strip.
+{%- endcomment -%}
+{%- assign s = section.settings -%}
+{%- assign tq_n = promotions.offers.size | plus: promotions.happy_hours.size -%}
+{%- if promotions.enabled and tq_n > 0 -%}
+<section class="tb-section tb-offers tb-offers--{{ s.layout | default: 'cards' | escape }}" aria-labelledby="tb-off-{{ section.id }}">
+  <div class="tb-container">
+    <h2 class="tq-head__title" id="tb-off-{{ section.id }}">{{ s.title | default: 'Offers' | escape }}</h2>
+    <ul class="tb-offers__list" role="list">
+      {%- for hh in promotions.happy_hours -%}
+        <li class="tb-offer tb-offer--hh{% if hh.active_now %} is-live{% endif %}">
+          <span class="tq-badge tq-badge--promo{% if hh.active_now %} tq-badge--live{% endif %}">{% if hh.active_now %}<span class="tq-live-dot" aria-hidden="true"></span>On now · {% endif %}{{ hh.badge | default: 'Happy hour' | escape }}</span>
+          <strong>{{ hh.name | escape }}</strong>
+          {%- if hh.schedule.size > 0 -%}<span class="tb-fine">{% render 'icon', name: 'clock' %} {{ hh.schedule | escape }}</span>{%- endif -%}
+        </li>
+      {%- endfor -%}
+      {%- for o in promotions.offers -%}
+        <li class="tb-offer{% if o.active_now %} is-live{% endif %}">
+          <span class="tq-badge tq-badge--promo">{{ o.badge | escape }}</span>
+          <strong>{{ o.name | escape }}</strong>
+          {%- if o.description.size > 0 -%}<span class="tb-fine">{{ o.description | escape }}</span>{%- endif -%}
+          {%- if o.min_spend > 0 -%}<span class="tb-fine">On orders over {{ o.min_spendMoney | escape }}</span>{%- endif -%}
+          {%- if o.schedule.size > 0 -%}<span class="tb-fine">{% render 'icon', name: 'clock' %} {{ o.schedule | escape }}</span>{%- endif -%}
+        </li>
+      {%- endfor -%}
+    </ul>
+  </div>
+</section>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Offers & happy hours",
+  "description": "Your automatic offers and happy hours, live badges when they are on.",
+  "icon": "BadgePercent",
+  "settings": [
+    { "type": "select", "id": "layout", "label": "Layout", "default": "cards", "options": [
+      { "value": "cards", "label": "Cards" },
+      { "value": "strip", "label": "Compact strip" }
+    ] },
+    { "type": "text", "id": "title", "label": "Title", "default": "Offers" }
+  ],
+  "presets": [ { "name": "Offers & happy hours", "category": "Rewards & offers", "settings": {} } ]
+}
+{% endschema %}

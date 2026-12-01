@@ -1,0 +1,17 @@
+{%- comment -%}
+  QR table mode bar (uk-payments contract): shown by features.js when the
+  tq_table_mode cookie is set after scanning a table QR code. Links to the
+  platform table app (/table: order rounds, bill, split, tip, pay). Hidden
+  otherwise, so it costs nothing on normal visits.
+{%- endcomment -%}
+<div class="tb-tablebar" data-tb-table-bar hidden>
+  <div class="tb-container tb-tablebar__row">
+    <span class="tb-tablebar__label">{% render 'icon', name: 'store' %} <strong data-tb-table-label>Dine-in</strong></span>
+    <span class="tb-tablebar__bill" data-tb-table-bill hidden></span>
+    <span class="tb-tablebar__actions">
+      <a class="tb-btn tb-btn--sm tb-btn--on-tone" href="/table">Order at table</a>
+      <a class="tb-btn tb-btn--sm tb-btn--ghost" href="/table#bill">Bill &amp; pay</a>
+      <button type="button" class="tb-linkbtn tb-tablebar__leave" data-tb-table-leave>Leave</button>
+    </span>
+  </div>
+</div>

@@ -20,7 +20,7 @@
           <li>
             <a class="tb-cattab" href="{% if tq_anchor %}#menu-{{ cat.handle | escape }}{% else %}{{ cat.url | escape }}{% endif %}" data-href="{{ cat.url | escape }}"{% if tq_anchor %} data-tb-cattab="menu-{{ cat.handle | escape }}"{% endif %}>
               {%- if tq_layout == 'photos' -%}
-                <span class="tb-cattab__img">{%- if cat.image.size > 0 -%}<img src="{{ cat.image | escape }}" alt="" width="56" height="56" loading="lazy" decoding="async">{%- endif -%}</span>
+                {%- assign tq_ci = cat.image | default: cat.collage[0] -%}<span class="tb-cattab__img">{%- if tq_ci.size > 0 -%}<img src="{{ tq_ci | image_width: 112 | escape }}" alt="" width="56" height="56" loading="lazy" decoding="async">{%- else -%}<span class="tq-cat-art">{%- render 'dish-art', name: cat.title -%}</span>{%- endif -%}</span>
               {%- endif -%}
               <span class="tb-cattab__label">{{ cat.title | escape }}</span>
             </a>

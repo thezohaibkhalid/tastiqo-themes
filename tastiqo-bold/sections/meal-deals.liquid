@@ -1,0 +1,77 @@
+{%- comment -%}
+  Meal deals (uk-loyalty contract: `bundles[]`). Each card opens a choice
+  pop-up (one step per group: "Choose your burger", "Choose a side"…),
+  shows upcharges and the total, and adds ONE bundle line to the cart
+  ({bundle: {bundle_id, choices[]}}); the server expands and prices it.
+  layout: grid | carousel. Hidden when there are no meal deals.
+{%- endcomment -%}
+{%- assign s = section.settings -%}
+{%- assign tq_layout = s.layout | default: 'grid' -%}
+{%- if bundles.size > 0 -%}
+<section class="tb-section tb-deals" aria-labelledby="tb-md-{{ section.id }}"{% if tq_layout == 'carousel' %} data-tq-carousel data-tq-row{% endif %}>
+  <div class="tb-container">
+    <div class="tq-head tq-head--row">
+      <div>
+        {%- if s.eyebrow.size > 0 -%}<span class="tq-head__eyebrow">{{ s.eyebrow | escape }}</span>{%- endif -%}
+        <h2 class="tq-head__title" id="tb-md-{{ section.id }}">{{ s.title | default: 'Meal deals' | escape }}</h2>
+        {%- if s.subtitle.size > 0 -%}<p class="tq-head__sub">{{ s.subtitle | escape }}</p>{%- endif -%}
+      </div>
+    </div>
+    <ul class="tq-grid{% if tq_layout == 'carousel' %} tq-row__track{% endif %}" style="--tq-cols: {{ s.columns | default: 3 }};" role="list"{% if tq_layout == 'carousel' %} data-tq-track{% endif %}>
+      {%- for deal in bundles limit: s.limit -%}
+        <li>
+          <article class="tq-card tq-card--image-top tb-bundle" data-tb-bundle-card data-tb-bundle="{{ deal | json | escape }}">
+            <div class="tq-card__media">
+              {%- if deal.image_url.size > 0 -%}<img src="{{ deal.image_url | image_width: 600 | escape }}" srcset="{{ deal.image_url | image_srcset: '320,600,900' | default: deal.image_url | escape }}" sizes="(min-width: 900px) 33vw, 90vw" alt="" width="600" height="450" loading="lazy" decoding="async">{%- else -%}{%- render 'dish-art', name: 'burger meal' -%}{%- endif -%}
+              {%- if deal.savings > 0 -%}<span class="tq-badge tq-badge--sale">Save {{ deal.savingsMoney | escape }}</span>{%- endif -%}
+            </div>
+            <div class="tq-card__body">
+              <h3 class="tq-card__title">{{ deal.name | escape }}</h3>
+              {%- if deal.description.size > 0 -%}<p class="tq-card__desc">{{ deal.description | escape }}</p>{%- endif -%}
+              <p class="tb-bundle__groups tb-fine">{% for g in deal.groups %}{{ g.name | escape }}{% unless forloop.last %} + {% endunless %}{% endfor %}</p>
+              <div class="tq-card__foot">
+                <span class="tq-card__price">{{ deal.priceMoney }}</span>
+                <button type="button" class="tq-add" data-tb-bundle-open aria-label="Choose your {{ deal.name | escape }}"><span>Choose</span></button>
+              </div>
+            </div>
+          </article>
+        </li>
+      {%- endfor -%}
+    </ul>
+  </div>
+</section>
+<dialog class="tb-modal" aria-labelledby="tb-bundle-title-{{ section.id }}" data-tb-bundle-modal>
+  <div class="tb-modal__panel">
+    <button type="button" class="tb-iconbtn tb-modal__close" data-tb-close aria-label="Close">{% render 'icon', name: 'close' %}</button>
+    <div class="tb-modal__body">
+      <h2 class="tb-modal__title" id="tb-bundle-title-{{ section.id }}" data-tb-bundle-title></h2>
+      <p class="tb-fine" data-tb-bundle-desc></p>
+      <div data-tb-bundle-body></div>
+    </div>
+    <p class="tb-error" role="alert" data-tb-bundle-error hidden></p>
+    <div class="tb-modal__foot"><button type="button" class="tb-btn tb-btn--primary tb-btn--block tb-btn--lg" data-tb-bundle-add>Add meal deal</button></div>
+  </div>
+</dialog>
+{%- elsif request.query.theme_editor == '1' -%}
+<section class="tb-section"><div class="tb-container"><p class="tb-notice">Meal deals: shows here when you have meal deals (Menu → Meal deals).</p></div></section>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Meal deals",
+  "description": "Your meal deals with a step-by-step choice pop-up.",
+  "icon": "Sandwich",
+  "settings": [
+    { "type": "select", "id": "layout", "label": "Layout", "default": "grid", "options": [
+      { "value": "grid", "label": "Grid" },
+      { "value": "carousel", "label": "Swipeable row" }
+    ] },
+    { "type": "text", "id": "eyebrow", "label": "Small heading", "default": "" },
+    { "type": "text", "id": "title", "label": "Title", "default": "Meal deals" },
+    { "type": "text", "id": "subtitle", "label": "Subtitle", "default": "" },
+    { "type": "range", "id": "columns", "label": "Cards per row (desktop)", "min": 2, "max": 4, "step": 1, "default": 3 },
+    { "type": "range", "id": "limit", "label": "How many to show", "min": 1, "max": 12, "step": 1, "default": 6 }
+  ],
+  "presets": [ { "name": "Meal deals", "category": "Rewards & offers", "settings": {} } ]
+}
+{% endschema %}

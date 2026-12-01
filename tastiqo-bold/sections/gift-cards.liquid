@@ -1,0 +1,84 @@
+{%- comment -%}
+  Gift cards (uk-loyalty contract: `gift_cards`). Buy: pick a design and an
+  amount, continue to the restaurant's secure gift card page
+  (gift_cards.url, platform page that takes payment and emails the card).
+  Check a balance right here (POST /api/storefront/gift-cards/balance,
+  rate limited by the server). Hidden when gift cards are off.
+  layout: split (buy + balance side by side) | buy | balance.
+{%- endcomment -%}
+{%- assign s = section.settings -%}
+{%- assign tq_layout = s.layout | default: 'split' -%}
+{%- if gift_cards.enabled -%}
+{%- assign tq_design = gift_cards.designs | first -%}
+<section class="tb-section tb-gc tb-gc--{{ tq_layout | escape }}" id="gift-cards" aria-labelledby="tb-gc-{{ section.id }}">
+  <div class="tb-container">
+    <div class="tq-head"><div>
+      <span class="tq-head__eyebrow">{{ s.eyebrow | default: 'Gift cards' | escape }}</span>
+      <h2 class="tq-head__title" id="tb-gc-{{ section.id }}">{{ s.title | default: 'Give the gift of good food' | escape }}</h2>
+      {%- if s.subtitle.size > 0 -%}<p class="tq-head__sub">{{ s.subtitle | escape }}</p>{%- endif -%}
+    </div></div>
+    <div class="tb-gc__grid">
+      {%- if tq_layout != 'balance' -%}
+      <form class="tb-card tb-gc__buy" action="{{ gift_cards.url | default: '/gift-cards' | escape }}" method="get">
+        <div class="tb-gc__preview"{% if tq_design %} style="{% if tq_design.background.size > 0 %}--gc-bg: {{ tq_design.background | remove: ';' | remove: '}' | remove: '{' | escape }};{% endif %}"{% endif %}>
+          {%- if tq_design.image_url.size > 0 -%}<img src="{{ tq_design.image_url | image_width: 800 | escape }}" alt="" width="800" height="500" loading="lazy" decoding="async">{%- endif -%}
+          <span class="tb-gc__brand">{{ restaurant.name | escape }}</span>
+          <span class="tb-gc__value" data-tb-gc-preview-amount>{{ gift_cards.amountsMoney[1] | default: gift_cards.amountsMoney[0] | escape }}</span>
+        </div>
+        {%- if gift_cards.designs.size > 1 -%}
+        <fieldset class="tb-gc__designs"><legend class="tb-field__label">Design</legend>
+          {%- for dsn in gift_cards.designs -%}
+            <label class="tb-gc__design"><input type="radio" name="design" value="{{ dsn.id | escape }}"{% if forloop.first %} checked{% endif %}><span>{{ dsn.name | escape }}</span></label>
+          {%- endfor -%}
+        </fieldset>
+        {%- endif -%}
+        <fieldset class="tb-gc__amounts"><legend class="tb-field__label">Amount</legend>
+          {%- for a in gift_cards.amounts -%}
+            <label class="tb-chip tb-gc__amount"><input type="radio" name="amount" value="{{ a | divided_by: localization.minor_units | default: a }}"{% if forloop.index == 2 or gift_cards.amounts.size == 1 %} checked{% endif %} data-money="{{ gift_cards.amountsMoney[forloop.index0] | escape }}"><span>{{ gift_cards.amountsMoney[forloop.index0] | escape }}</span></label>
+          {%- endfor -%}
+        </fieldset>
+        {%- if gift_cards.min_amount > 0 -%}<p class="tb-fine">Or choose any amount from {{ gift_cards.min_amountMoney | escape }} to {{ gift_cards.max_amountMoney | escape }} on the next step.</p>{%- endif -%}
+        <button type="submit" class="tb-btn tb-btn--primary tb-btn--block">{% render 'icon', name: 'gift' %} {{ s.buy_label | default: 'Buy a gift card' | escape }}</button>
+        <p class="tb-fine">Sent by email straight away, with a personal message. Spend it online or in the restaurant.</p>
+      </form>
+      {%- endif -%}
+      {%- if tq_layout != 'buy' -%}
+      <div class="tb-card tb-gc__check" id="gift-card-balance">
+        <h3 class="tb-card__title">Check a balance</h3>
+        <form data-tb-gc-balance novalidate>
+          <label class="tb-field"><span class="tb-field__label">Gift card code</span><input name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="GC-XXXX-XXXX-XXXX-XXXX" required></label>
+          <button type="submit" class="tb-btn tb-btn--secondary">Check balance</button>
+        </form>
+        <div data-tb-gc-result aria-live="polite"></div>
+        <p class="tb-fine">Paying with a gift card? Enter the code at checkout.</p>
+      </div>
+      {%- endif -%}
+    </div>
+  </div>
+</section>
+{%- elsif request.query.theme_editor == '1' -%}
+<section class="tb-section"><div class="tb-container"><p class="tb-notice">Gift cards: shows here once you sell gift cards online.</p></div></section>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Gift cards",
+  "description": "Sell gift cards and let customers check a balance.",
+  "icon": "Gift",
+  "settings": [
+    { "type": "select", "id": "layout", "label": "Layout", "default": "split", "options": [
+      { "value": "split", "label": "Buy and check balance" },
+      { "value": "buy", "label": "Buy only" },
+      { "value": "balance", "label": "Check balance only" }
+    ] },
+    { "type": "text", "id": "eyebrow", "label": "Small heading", "default": "Gift cards" },
+    { "type": "text", "id": "title", "label": "Title", "default": "Give the gift of good food" },
+    { "type": "text", "id": "subtitle", "label": "Subtitle", "default": "" },
+    { "type": "text", "id": "buy_label", "label": "Button text", "default": "Buy a gift card" }
+  ],
+  "presets": [
+    { "name": "Gift cards", "category": "Rewards & offers", "settings": {} },
+    { "name": "Gift card balance", "category": "Rewards & offers", "settings": { "layout": "balance" } }
+  ]
+}
+{% endschema %}

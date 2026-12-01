@@ -1,5 +1,5 @@
 /* =================================================================
-   TapToBite Bold — storefront script (vanilla, no libraries).
+   Restisoft Bold — storefront script (vanilla, no libraries).
    Cart (localStorage) · quick add + options pop-up · order type and
    branch / delivery area · sticky category tabs with scroll spy · menu
    search · checkout · sign in with email code · orders and tracking ·
@@ -10,7 +10,7 @@
 
 /* >>> tq-merch carousel (generated, keep in sync across themes) */
 /* ===============================================================
-   TapToBite carousel (shared by hero-carousel, deals and showcase
+   Restisoft carousel (shared by hero-carousel, deals and showcase
    sections). Vanilla, dependency-free, ~2 KB.
 
    Markup contract (see sections/hero-carousel.liquid):
@@ -247,7 +247,9 @@
     count: function () { return this.items.reduce(function (n, i) { return n + i.qty; }, 0); },
     subtotal: function () { return this.items.reduce(function (n, i) { return n + i.unit * i.qty; }, 0); },
     add: function (line) {
-      var key = line.id + '|' + (line.mods || []).map(function (m) { return m.id; }).sort().join(',') + '|' + (line.notes || '');
+      var key = line.bundle
+        ? 'bundle:' + line.bundle.bundle_id + '|' + line.bundle.choices.map(function (c) { return c.group_id + '=' + c.product_id; }).join(',')
+        : line.id + '|' + (line.mods || []).map(function (m) { return m.id; }).sort().join(',') + '|' + (line.notes || '');
       var ex = this.items.filter(function (i) { return i.key === key; })[0];
       if (ex) ex.qty = Math.min(99, ex.qty + line.qty); else { line.key = key; this.items.push(line); }
       this.save();
@@ -263,7 +265,7 @@
   function lineHTML(i, small) {
     var mods = (i.mods || []).map(function (m) { return esc(m.label); }).join(', ');
     return '<div class="tb-line">' +
-      (i.image ? '<img class="tb-line__img" src="' + esc(i.image) + '" alt="" width="56" height="56" loading="lazy">' : '<span class="tb-line__img" aria-hidden="true"></span>') +
+      (i.image ? '<img class="tb-line__img" src="' + esc(i.image) + '" alt="" width="56" height="56" loading="lazy">' : '<span class="tb-line__img tb-line__img--art" aria-hidden="true"><svg class="tq-art" viewBox="0 0 64 64"><g class="tq-art__line"><path d="M6 34h52M9 34a23 20 0 0 0 46 0M24 56h16"/><path d="M24 25c-3-4 3-6 0-10M32 25c-3-4 3-6 0-10M40 25c-3-4 3-6 0-10"/></g></svg></span>') +
       '<div><div class="tb-line__name">' + esc(i.name) + '</div>' +
       (mods ? '<div class="tb-line__mods">' + mods + '</div>' : '') +
       (i.notes ? '<div class="tb-line__mods">“' + esc(i.notes) + '”</div>' : '') + '</div>' +
@@ -451,7 +453,10 @@
 
   var locModal = $('[data-tb-location-modal]'), locMode = mode, areasCache = null;
   function setBranch(branchId) {
-    var fd = new FormData(); fd.append('branch_id', branchId);
+    // URL-encoded, not FormData: the server's set-branch handler only reads
+    // application/x-www-form-urlencoded (multipart gave 400 and the branch
+    // silently stayed the same).
+    var fd = new URLSearchParams(); fd.append('branch_id', branchId);
     store.set('tb_branch_chosen', true);
     if (EDITOR) return Promise.resolve();
     return fetch('/api/storefront/set-branch', { method: 'POST', body: fd, credentials: 'same-origin', redirect: 'manual' })
@@ -534,7 +539,7 @@
   /* ── Header height, sticky category tabs, scroll spy, search ─── */
   var header = $('[data-tb-header]');
   function measure() { if (header) root.style.setProperty('--header-h', header.getBoundingClientRect().height + 'px'); }
-  measure(); on(window, 'resize', measure, { passive: true });
+  requestAnimationFrame(measure); on(window, 'resize', measure, { passive: true });
   on(window, 'scroll', function () { if (header) header.classList.toggle('is-scrolled', window.scrollY > 8); }, { passive: true });
 
   function initTabs(scope) {
@@ -664,6 +669,7 @@
   function authChanged() { authListeners.forEach(function (fn) { fn(); }); }
 
   /* ── Checkout ────────────────────────────────────────────────── */
+  var checkoutHooks = [], orderExtras = [];
   var co = $('[data-tb-checkout]'), coAddresses = [], coAddrId = store.get('tb_addr_id', null), coGeo = null, placing = false;
   function renderCheckout() {
     if (!co) return;
@@ -685,6 +691,7 @@
     $('[data-tb-co-auth]', co).hidden = signed;
     $('[data-tb-co-me]', co).hidden = !signed;
     if (signed) { var c = Auth.customer() || {}; $('[data-tb-co-me-name]', co).textContent = c.full_name || c.name || 'you'; $('[data-tb-co-me-email]', co).textContent = c.email ? '(' + c.email + ')' : ''; var ph = $('[data-tb-co-phone]', co); if (ph && !ph.value && c.phone) ph.value = c.phone; }
+    checkoutHooks.forEach(function (fn) { try { fn({ subtotal: sub, fee: fee, mode: mode, area: area, signed: signed }); } catch (e) {} });
   }
   function loadAddresses() {
     if (!co || !Auth.token()) return;
@@ -704,6 +711,19 @@
     on(co, 'change', function (e) { if (e.target.name === 'tb-addr') { coAddrId = e.target.value; store.set('tb_addr_id', coAddrId); } });
     on($('[data-tb-co-geo]', co), 'click', function () {
       var st = $('[data-tb-co-geo-status]', co);
+      if (window.TB && TB.locate) {
+        TB.locate({ status: st, onConfirm: function (res) {
+          var f = $('[data-tb-co-addr-form]', co);
+          coGeo = { lat: res.lat, lng: res.lng, check: res.check };
+          if (res.address) {
+            if (res.address.address_line1) f.elements.address_line1.value = res.address.address_line1;
+            if (res.address.address_line2 && !f.elements.address_line2.value) f.elements.address_line2.value = res.address.address_line2;
+          }
+          st.textContent = res.check && res.check.deliverable ? 'Pin set ✓ ' + res.check.area.name + (res.check.area.city ? ', ' + res.check.area.city : '') : 'Pin set ✓';
+          f.elements.address_line1.focus();
+        } });
+        return;
+      }
       if (!navigator.geolocation) { st.textContent = 'Location is not available on this device.'; return; }
       st.textContent = 'Finding you…';
       navigator.geolocation.getCurrentPosition(function (p) { coGeo = { lat: p.coords.latitude, lng: p.coords.longitude }; st.textContent = 'Location added ✓'; }, function () { st.textContent = 'Could not get your location — we will use your area.'; }, { enableHighAccuracy: true, timeout: 10000 });
@@ -713,10 +733,13 @@
       var f = e.target, line1 = f.elements.address_line1.value.trim(), err = $('[data-tb-co-error]', co);
       if (!line1) { f.elements.address_line1.focus(); return; }
       var pos = coGeo || (area && area.lat ? { lat: area.lat, lng: area.lng } : null);
-      api('POST', AUTH + '/addresses', { label: 'Home', address_line1: line1, address_line2: f.elements.address_line2.value.trim(), city: area ? area.city : '', delivery_notes: f.elements.delivery_notes.value.trim(), lat: pos ? pos.lat : null, lng: pos ? pos.lng : null, is_default: !coAddresses.length })
+      var chk = coGeo && coGeo.check;
+      if (chk && !chk.deliverable) { err.textContent = chk.message || 'We do not deliver to that pin.'; err.hidden = false; return; }
+      api('POST', AUTH + '/addresses', { label: 'Home', address_line1: line1, address_line2: f.elements.address_line2.value.trim(), city: chk && chk.area ? chk.area.city : (area ? area.city : ''), delivery_notes: f.elements.delivery_notes.value.trim(), lat: pos ? pos.lat : null, lng: pos ? pos.lng : null, is_default: !coAddresses.length })
         .then(function (res) {
           if (!res.ok) { err.textContent = errText(res, 'Could not save the address.'); err.hidden = false; return; }
-          coAddrId = res.body && res.body.id; store.set('tb_addr_id', coAddrId); f.reset(); $('[data-tb-co-newaddr]', co).open = false; loadAddresses(); toast('Address saved');
+          coAddrId = res.body && res.body.id; store.set('tb_addr_id', coAddrId); f.reset(); $('[data-tb-co-newaddr]', co).open = false; coGeo = null; loadAddresses(); toast('Address saved');
+          if (chk && chk.deliverable) applyPinArea(chk);
         });
     });
     on($('[data-tb-co-place]', co), 'click', function () {
@@ -740,18 +763,33 @@
       store.set('tb_idem', key);
       pre.then(function () {
         var notes = $('[data-tb-co-notes]', co).value.trim();
-        return api('POST', '/api/storefront/orders', {
+        var body = {
           branch_id: branchId, order_type: mode, payment_method: 'cash',
           address_id: mode === 'delivery' ? coAddrId : undefined, delivery_area_id: mode === 'delivery' ? area.id : undefined,
           customer_notes: notes || undefined,
-          items: Cart.items.map(function (i) { return { product_id: i.id, quantity: i.qty, modifier_ids: (i.mods || []).map(function (m) { return m.id; }), notes: i.notes || undefined }; })
-        }, { 'Idempotency-Key': key });
+          items: Cart.items.map(function (i) {
+            if (i.bundle) return { bundle: i.bundle, quantity: i.qty };
+            return { product_id: i.id, quantity: i.qty, modifier_ids: (i.mods || []).map(function (m) { return m.id; }), notes: i.notes || undefined };
+          })
+        };
+        // Feature extras (allergy declaration, promo code, rewards, delivery pin) from features.js.
+        orderExtras.forEach(function (fn) { try { var x = fn(body); if (x) for (var k in x) body[k] = x[k]; } catch (e) {} });
+        return api('POST', '/api/storefront/orders', body, { 'Idempotency-Key': key });
       }).then(function (res) {
         if (!res.ok) return fail(errText(res, 'Could not place your order. Please try again.'));
         store.del('tb_idem'); Cart.clear();
         location.href = '/account/orders/' + encodeURIComponent(res.body.id) + '?placed=1';
       }).catch(function () { fail('Network problem — please try again.'); });
     });
+  }
+
+  // A pin resolved by /api/storefront/geo/check picks the delivery area and
+  // the branch that serves it (fee and minimum come from the server).
+  function applyPinArea(chk) {
+    area = { id: chk.area.id, name: chk.area.name, city: chk.area.city || '', city_id: chk.area.city_id, fee: chk.delivery_fee, min: chk.min_order, lat: chk.lat, lng: chk.lng };
+    store.set(AREA_INFO, area); try { localStorage.setItem(AREA_KEY, area.id); } catch (x) {}
+    setMode('delivery');
+    if (chk.branch && (!DATA.branch || DATA.branch.id !== chk.branch.id)) { if (chk.branch.is_open === false) toast(chk.branch.name + ' is closed right now'); setBranch(chk.branch.id); }
   }
 
   /* ── Account, orders, tracking ───────────────────────────────── */
@@ -837,7 +875,7 @@
       });
       api('GET', AUTH + '/addresses').then(function (res) {
         var list = res.ok ? (Array.isArray(res.body) ? res.body : (res.body && res.body.addresses) || []) : [];
-        $('[data-tb-acc-addresses]', acc).innerHTML = list.length ? list.map(function (a) { return '<p><strong>' + esc(a.label || 'Address') + '</strong><br><span class="tb-fine">' + esc([a.address_line1, a.address_line2, a.city].filter(Boolean).join(', ')) + '</span></p>'; }).join('') : '<p class="tb-fine">Addresses you add at checkout show here.</p>';
+        $('[data-tb-acc-addresses]', acc).innerHTML = list.length ? list.map(function (a) { return '<p class="tb-accaddr"><strong>' + esc(a.label || 'Address') + '</strong>' + (a.lat != null ? ' <span class="tb-pill" title="Saved with a map pin">Pin</span>' : '') + '<br><span class="tb-fine">' + esc([a.address_line1, a.address_line2, a.city].filter(Boolean).join(', ')) + '</span></p>'; }).join('') : '<p class="tb-fine">Addresses you add here or at checkout show here.</p>';
       });
       initOrders();
     }
@@ -852,6 +890,7 @@
       api('POST', AUTH + '/auth/logout', { refresh_token: (Auth.tokens() || {}).refresh_token }).then(function () { Auth.clear(); location.href = '/'; });
     });
     authListeners.push(show);
+    d.addEventListener('tb:addresses-changed', show);
     show();
   }
 
@@ -893,6 +932,19 @@
     $$('[data-tb-rotate]', t || d).forEach(function (b) { clearInterval(b.__t); });
   });
 
+  /* ── Public hooks for assets/features.js ─────────────────────── */
+  window.TB = window.TB || {};
+  var TBx = window.TB;
+  TBx.DATA = DATA; TBx.EDITOR = EDITOR; TBx.money = money; TBx.esc = esc; TBx.store = store; TBx.toast = toast;
+  TBx.api = api; TBx.errText = errText; TBx.Auth = Auth; TBx.Cart = Cart; TBx.bump = bump;
+  TBx.openDialog = openDialog; TBx.closeDialog = closeDialog; TBx.onAuth = function (fn) { authListeners.push(fn); };
+  TBx.onCheckout = function (fn) { checkoutHooks.push(fn); renderCheckout(); };
+  TBx.addOrderExtra = function (fn) { orderExtras.push(fn); };
+  TBx.mode = function () { return mode; }; TBx.area = function () { return area; };
+  TBx.applyPinArea = applyPinArea; TBx.renderCart = renderCart; TBx.initLogin = initLogin;
+  TBx.ready = true;
+  d.dispatchEvent(new CustomEvent('tb:ready'));
+
   /* ── Boot ────────────────────────────────────────────────────── */
   renderMode(); renderCart();
   initLogin(d); initAccount(); initOrders(); initOrder(); initTrackForm();
@@ -900,7 +952,10 @@
   if (DATA.ask_location && !EDITOR) {
     var hasAreasNeed = (DATA.branches || []).length > 1;
     if ((hasAreasNeed && DATA.needs_branch && !store.get('tb_branch_chosen', false)) || (mode === 'delivery' && !area && hasAreasNeed)) {
-      setTimeout(openLocation, 600);
+      // After the page has loaded and gone idle: opening a modal forces a
+      // full style/layout pass, which used to land in the first-paint window.
+      var askLater = function () { (window.requestIdleCallback || function (f) { return setTimeout(f, 1); })(function () { setTimeout(openLocation, 300); }, { timeout: 2500 }); };
+      if (d.readyState === 'complete') askLater(); else window.addEventListener('load', askLater, { once: true });
     }
   }
 })();

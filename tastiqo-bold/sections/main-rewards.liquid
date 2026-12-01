@@ -1,0 +1,82 @@
+{%- comment -%}
+  My rewards (/account/rewards). Program from Liquid `loyalty`; the
+  member's data from /api/storefront/rewards/me, /me/history (timeline,
+  paged with ?before=) and /me/rewards (vouchers ready to use) in
+  features.js. Signed out: sign in with an email code. Signed in, not a
+  member yet: join with an unticked marketing consent box. When rewards are
+  off (or on a backend without them) it says so and links to the menu.
+{%- endcomment -%}
+{%- assign s = section.settings -%}
+<section class="tb-section tb-rewards" aria-labelledby="tb-rw-title" data-tb-rewards>
+  <div class="tb-container tb-container--narrow">
+    <nav class="tb-crumbs" aria-label="Breadcrumb"><ol role="list"><li><a href="/account">My account</a></li><li aria-current="page">{{ loyalty.name | default: 'My rewards' | escape }}</li></ol></nav>
+    <h1 class="tq-head__title" id="tb-rw-title">{{ s.title | default: loyalty.name | default: 'My rewards' | escape }}</h1>
+    {%- if loyalty.enabled -%}<p class="tq-head__sub">{{ loyalty.headline | escape }}</p>{%- endif -%}
+    <noscript><p class="tb-notice">Please turn on JavaScript to see your rewards.</p></noscript>
+
+    <div class="tb-card tb-card--center" data-tb-rw-off hidden>
+      <p>Rewards aren't available here yet.</p>
+      <a class="tb-btn tb-btn--primary" href="/menu">See the menu</a>
+    </div>
+
+    <div data-tb-rw-out{% unless loyalty.enabled %} hidden{% endunless %}>
+      <div class="tb-rewards__pitch">
+        <div class="tb-rw__balance tb-rw__balance--demo" aria-hidden="true"><span class="tb-rw__label">Your {% if loyalty.unit == 'points' %}points{% elsif loyalty.unit == 'stamps' %}stamp card{% else %}credit{% endif %}</span><strong class="tb-rw__amount">{% if loyalty.signup_bonus > 0 %}{{ loyalty.signup_bonusMoney | escape }}{% else %}…{% endif %}</strong></div>
+        <ul class="tb-rewards__perks" role="list">
+          <li>{% render 'icon', name: 'star' %} {{ loyalty.headline | escape }}</li>
+          {%- if loyalty.signup_bonus > 0 -%}<li>{% render 'icon', name: 'gift' %} {{ loyalty.signup_bonusMoney | escape }} welcome bonus</li>{%- endif -%}
+          {%- if loyalty.birthday_reward > 0 -%}<li>{% render 'icon', name: 'sparkle' %} {{ loyalty.birthday_rewardMoney | escape }} on your birthday</li>{%- endif -%}
+        </ul>
+      </div>
+      <div class="tb-card">{% render 'login-form' %}</div>
+    </div>
+
+    <div class="tb-card" data-tb-rw-join hidden>
+      <h2 class="tb-card__title">Join {{ loyalty.name | default: 'rewards' | escape }}</h2>
+      <p>It's free. {{ loyalty.headline | escape }}{% if loyalty.signup_bonus > 0 %}, and {{ loyalty.signup_bonusMoney | escape }} when you join{% endif %}.</p>
+      <form data-tb-rw-joinform novalidate>
+        <label class="tb-field"><span class="tb-field__label">Birthday <span class="tb-fine">(optional{% if loyalty.birthday_reward > 0 %}, for your {{ loyalty.birthday_rewardMoney | escape }} birthday treat{% endif %})</span></span><input type="date" name="birthday" autocomplete="bday"></label>
+        <label class="tb-opt"><input type="checkbox" name="marketing_email"><span class="tb-opt__label">Send me offers and news by email. I can unsubscribe at any time.</span></label>
+        <button type="submit" class="tb-btn tb-btn--primary tb-btn--block">Join free</button>
+        <p class="tb-error" role="alert" data-tb-rw-joinerr hidden></p>
+        {%- if loyalty.terms.size > 0 -%}<details class="tb-loyalty__terms"><summary>Terms</summary><p class="tb-fine">{{ loyalty.terms | escape | newline_to_br }}</p></details>{%- endif -%}
+      </form>
+    </div>
+
+    <div class="tb-rewards__grid" data-tb-rw-in hidden>
+      <div class="tb-card tb-rw__hero" data-tb-rw-hero></div>
+      <div class="tb-card">
+        <h2 class="tb-card__title">Ready to use</h2>
+        <div data-tb-rw-rewards><p class="tb-fine">Loading…</p></div>
+      </div>
+      <div class="tb-card tb-rw__historycard">
+        <h2 class="tb-card__title">History</h2>
+        <ol class="tb-rw__timeline" role="list" data-tb-rw-history></ol>
+        <button type="button" class="tb-btn tb-btn--secondary tb-btn--sm" data-tb-rw-more hidden>Show older</button>
+      </div>
+      {%- if loyalty.tiers.size > 1 -%}
+      <div class="tb-card">
+        <h2 class="tb-card__title">Tiers</h2>
+        <ul class="tb-loyalty__tiers tb-loyalty__tiers--stack" role="list">
+          {%- for t in loyalty.tiers -%}
+            {%- capture tq_tc -%}{% render 'css-color', v: t.color %}{%- endcapture -%}
+            <li{% if tq_tc.size > 0 %} style="--tier: {{ tq_tc }}"{% endif %}><strong>{{ t.name | escape }}</strong><span>{% if t.min_spend > 0 %}Spend {{ t.min_spendMoney | escape }} in 12 months{% else %}When you join{% endif %}</span>{% if t.multiplier > 1 %}<em>{{ t.multiplier }}× rewards</em>{% endif %}</li>
+          {%- endfor -%}
+        </ul>
+      </div>
+      {%- endif -%}
+    </div>
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "My rewards",
+  "description": "Balance, tier, rewards ready to use and history for the signed-in customer.",
+  "icon": "Star",
+  "settings": [
+    { "type": "text", "id": "title", "label": "Title", "default": "", "info": "Leave empty to use your program's name." }
+  ],
+  "presets": [ { "name": "My rewards", "category": "Account", "settings": {} } ]
+}
+{% endschema %}

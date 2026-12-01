@@ -1,0 +1,37 @@
+{%- comment -%}
+  Allergen icons for a dish (uk-allergens Liquid contract: item.allergenList,
+  item.allergenStatus, item.dietary, item.spiceLevel). Renders nothing on a
+  backend without allergen data. Icons are drawn per catalogue key
+  (snippets/allergen-glyph.liquid) in the catalogue colour; "may contain" is
+  outlined. Colour is never the only signal: every icon has text for screen
+  readers and a tooltip.
+  Params: item, mode ('card': up to 5 icons | 'full': names listed).
+{%- endcomment -%}
+{%- assign tq_m = mode | default: 'card' -%}
+{%- if item.allergenStatus.size > 0 -%}
+  {%- if item.allergenStatus == 'complete' -%}
+    {%- if item.allergenList.size > 0 or item.dietary.size > 0 or item.spiceLevel > 0 -%}
+      <ul class="tb-als tb-als--{{ tq_m }}" role="list" aria-label="Allergens and diet">
+        {%- for a in item.allergenList -%}
+          {%- if tq_m == 'card' and forloop.index > 5 -%}
+            {%- if forloop.index == 6 -%}<li class="tb-al tb-al--more"><span aria-hidden="true">+{{ item.allergenList.size | minus: 5 }}</span><span class="tq-sr">and {{ item.allergenList.size | minus: 5 }} more allergens</span></li>{%- endif -%}
+            {%- continue -%}
+          {%- endif -%}
+          {%- capture tq_c -%}{% render 'css-color', v: a.color %}{%- endcapture -%}
+          <li class="tb-al{% if a.may_contain %} tb-al--may{% endif %}" title="{% if a.may_contain %}May contain{% else %}Contains{% endif %} {{ a.name | escape }}"{% if tq_c.size > 0 %} style="--al: {{ tq_c }}"{% endif %}>
+            {%- render 'allergen-glyph', key: a.key -%}
+            {%- if tq_m == 'full' -%}<span class="tb-al__name">{% if a.may_contain %}May contain {% endif %}{{ a.name | escape }}</span>{%- else -%}<span class="tq-sr">{% if a.may_contain %}May contain{% else %}Contains{% endif %} {{ a.name | escape }}</span>{%- endif -%}
+          </li>
+        {%- endfor -%}
+        {%- for dl in item.dietary -%}
+          <li class="tb-diet" title="{{ dl.name | escape }}">{{ dl.name | escape }}</li>
+        {%- endfor -%}
+        {%- if item.spiceLevel > 0 -%}
+          <li class="tb-spice tb-spice--{{ item.spiceLevel }}" title="{{ item.spiceName | escape }}">{% render 'icon', name: 'fire' %}<span class="{% if tq_m == 'card' %}tq-sr{% else %}tb-al__name{% endif %}">{{ item.spiceName | default: 'Spicy' | escape }}</span></li>
+        {%- endif -%}
+      </ul>
+    {%- endif -%}
+  {%- elsif tq_m == 'full' -%}
+    <p class="tb-al-unknown">{% render 'icon', name: 'shield' %} Ask staff about allergens</p>
+  {%- endif -%}
+{%- endif -%}

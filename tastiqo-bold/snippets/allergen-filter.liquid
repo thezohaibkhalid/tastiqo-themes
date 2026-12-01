@@ -1,0 +1,39 @@
+{%- comment -%}
+  "Allergies & diet" filter for the full menu (uk-allergens contract:
+  allergens.all, allergens.dietary, allergens.notice; cards carry
+  data-allergens / data-dietary / data-allergen-status). Hides dishes that
+  contain or may contain a ticked allergen; dishes without complete
+  allergen information are flagged "ask staff" (or hidden in strict mode).
+  The choice is remembered on this device and pre-fills the allergy note at
+  checkout. Renders nothing when the backend has no allergen catalogue.
+{%- endcomment -%}
+{%- if allergens.all.size > 0 and theme.show_allergen_filter != false -%}
+<details class="tb-af" data-tb-allergen-filter>
+  <summary class="tb-af__toggle">{% render 'icon', name: 'shield' %}<span>Allergies &amp; diet</span><span class="tb-af__count" data-tb-af-count hidden></span>{% render 'icon', name: 'chevron-down' %}</summary>
+  <div class="tb-af__panel">
+    <fieldset class="tb-af__group">
+      <legend>Hide dishes that contain or may contain</legend>
+      <div class="tb-af__grid">
+        {%- for a in allergens.all -%}
+          {%- capture tq_c -%}{% render 'css-color', v: a.color %}{%- endcapture -%}
+          <label class="tb-af__opt"{% if tq_c.size > 0 %} style="--al: {{ tq_c }}"{% endif %}><input type="checkbox" value="{{ a.key | escape }}" data-exclude-allergen><span class="tb-al">{%- render 'allergen-glyph', key: a.key -%}</span><span>{{ a.name | escape }}</span></label>
+        {%- endfor -%}
+      </div>
+    </fieldset>
+    {%- if allergens.dietary.size > 0 -%}
+    <fieldset class="tb-af__group">
+      <legend>Only show</legend>
+      <div class="tb-af__chips">
+        {%- for dl in allergens.dietary -%}
+          <label class="tb-af__chip"><input type="checkbox" value="{{ dl.key | escape }}" data-require-dietary><span>{{ dl.name | escape }}</span></label>
+        {%- endfor -%}
+      </div>
+    </fieldset>
+    {%- endif -%}
+    <label class="tb-af__strict"><input type="checkbox" data-allergen-strict> Also hide dishes without full allergen information</label>
+    <p class="tb-fine tb-af__notice">{{ allergens.notice | default: 'Food allergies or intolerances? Please speak to our staff before you order.' | escape }}</p>
+    <button type="button" class="tb-linkbtn" data-tb-af-clear>Clear</button>
+  </div>
+</details>
+<p class="tb-af__summary tb-fine" data-tb-af-summary role="status" aria-live="polite"></p>
+{%- endif -%}

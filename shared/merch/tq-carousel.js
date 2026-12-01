@@ -1,6 +1,6 @@
 
 /* ===============================================================
-   TapToBite carousel (shared by hero-carousel, deals and showcase
+   Restisoft carousel (shared by hero-carousel, deals and showcase
    sections). Vanilla, dependency-free, ~2 KB.
 
    Markup contract (see sections/hero-carousel.liquid):

@@ -20,7 +20,7 @@
       <div class="tb-pdp__media">
         {%- if product.imageUrl.size > 0 -%}
           <img src="{{ product.imageUrl | escape }}" alt="{{ product.name | escape }}" width="900" height="675" loading="eager" fetchpriority="high" decoding="async">
-        {%- else -%}<div class="tb-ph" aria-hidden="true"></div>{%- endif -%}
+        {%- else -%}<div class="tb-ph" aria-hidden="true">{%- render 'dish-art', name: product.name -%}</div>{%- endif -%}
         {%- if product.hasDiscount -%}<span class="tq-badge tq-badge--sale tb-pdp__badge">-{{ product.discountPercent }}%</span>{%- endif -%}
       </div>
       <div class="tb-pdp__info">
@@ -30,6 +30,15 @@
           <span class="tb-price">{{ product.priceMoney }}</span>
           {%- if product.hasDiscount -%}<span class="tb-was"><span class="tq-sr">Was </span>{{ product.compareAtPriceMoney }}</span>{%- endif -%}
         </p>
+        {%- if product.promo_badge.size > 0 -%}<p class="tb-pdp__promo"><span class="tq-badge tq-badge--promo{% if product.happy_hour_active %} tq-badge--live{% endif %}">{{ product.promo_badge | escape }}</span>{% if product.happy_hour_active and product.happy_hour_price > 0 %} <strong>{{ product.happy_hour_priceMoney }}</strong> right now{% endif %}</p>{%- endif -%}
+        {%- if product.allergenStatus.size > 0 -%}
+          <section class="tb-pdp__allergens" aria-labelledby="tb-pdp-al">
+            <h2 class="tb-pdp__subhead" id="tb-pdp-al">Allergens &amp; diet</h2>
+            {%- if product.allergenStatus == 'complete' and product.allergenList.size == 0 -%}<p class="tb-fine">None of the 14 main allergens.</p>{%- endif -%}
+            {%- render 'allergen-icons', item: product, mode: 'full' -%}
+            <p class="tb-fine">{{ allergens.notice | default: 'Food allergies or intolerances? Please speak to our staff before you order.' | escape }}</p>
+          </section>
+        {%- endif -%}
         {%- if product.isSoldOut -%}
           <p class="tb-notice">Sold out at this branch right now.</p>
         {%- else -%}

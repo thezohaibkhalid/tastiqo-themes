@@ -1,0 +1,78 @@
+{%- comment -%}
+  Book a table (uk-bookings contract: `bookings`). Fast, mobile-first:
+  party → date → time right here (times from
+  GET /api/storefront/bookings/availability), then the platform booking
+  page (/book, prefilled) takes the guest's details and confirms. Without
+  JavaScript it is a plain GET form to /book. Hidden when the branch does
+  not take online bookings.
+  layout: panel (form beside text) | compact (one row, for a homepage CTA).
+{%- endcomment -%}
+{%- assign s = section.settings -%}
+{%- assign tq_layout = s.layout | default: 'panel' -%}
+{%- if bookings.enabled or bookings.any_branch -%}
+{%- assign tq_min = bookings.min_party | default: 1 | round -%}
+{%- assign tq_max = bookings.max_party | default: 8 | round -%}
+{%- if tq_max > 12 -%}{%- assign tq_max = 12 -%}{%- endif -%}
+{%- assign tq_party = 2 -%}{%- if tq_min > 2 -%}{%- assign tq_party = tq_min -%}{%- endif -%}
+<section class="tb-section tb-book tb-book--{{ tq_layout | escape }}" aria-labelledby="tb-book-{{ section.id }}" data-tb-book data-api="{{ bookings.api | default: '/api/storefront/bookings' | escape }}">
+  <div class="tb-container">
+    <div class="tb-book__card">
+      <div class="tb-book__intro">
+        <span class="tq-head__eyebrow">{% render 'icon', name: 'calendar' %} {{ s.eyebrow | default: 'Table bookings' | escape }}</span>
+        <h2 class="tb-book__title" id="tb-book-{{ section.id }}">{{ s.title | default: 'Book a table' | escape }}</h2>
+        {%- if s.text.size > 0 -%}<p>{{ s.text | escape }}</p>{%- endif -%}
+        {%- if bookings.message.size > 0 -%}<p class="tb-fine">{{ bookings.message | escape }}</p>{%- endif -%}
+        {%- if restaurant.phone.size > 0 -%}<p class="tb-fine">More than {{ tq_max }} guests? Call <a href="{{ restaurant.phone | phone_link | escape }}">{{ restaurant.phone | escape }}</a>.</p>{%- endif -%}
+      </div>
+      <form class="tb-book__form" action="{{ bookings.base_url | default: '/book' | escape }}" method="get">
+        {%- if bookings.branches.size > 1 -%}
+          <label class="tb-field"><span class="tb-field__label">Restaurant</span>
+            <select name="branch">{%- for b in bookings.branches -%}<option value="{{ b.id | escape }}"{% if b.id == branch.id %} selected{% endif %}>{{ b.name | escape }}</option>{%- endfor -%}</select>
+          </label>
+        {%- else -%}
+          <input type="hidden" name="branch" value="{{ bookings.branches[0].id | default: branch.id | escape }}">
+        {%- endif -%}
+        <fieldset class="tb-book__step">
+          <legend class="tb-field__label"><span class="tb-book__n" aria-hidden="true">1</span> Guests</legend>
+          <div class="tb-book__chips" role="radiogroup" aria-label="Number of guests">
+            {%- for n in (tq_min..tq_max) -%}<button type="button" role="radio" class="tb-book__chip" aria-checked="{% if n == tq_party %}true{% else %}false{% endif %}" data-party="{{ n }}">{{ n }}</button>{%- endfor -%}
+          </div>
+          <select name="party" class="tb-book__nojs" aria-label="Guests">{%- for n in (tq_min..tq_max) -%}<option value="{{ n }}"{% if n == tq_party %} selected{% endif %}>{{ n }}</option>{%- endfor -%}</select>
+        </fieldset>
+        <fieldset class="tb-book__step">
+          <legend class="tb-field__label"><span class="tb-book__n" aria-hidden="true">2</span> Date</legend>
+          <div class="tb-book__chips tb-book__dates" role="radiogroup" aria-label="Date" data-tb-book-dates></div>
+          <label class="tb-book__other"><span class="tb-fine">Another date</span> <input type="date" name="date" value="{{ utils.today | escape }}" min="{{ utils.today | escape }}"></label>
+        </fieldset>
+        <fieldset class="tb-book__step tb-book__timesstep">
+          <legend class="tb-field__label"><span class="tb-book__n" aria-hidden="true">3</span> Time</legend>
+          <div data-tb-book-times aria-live="polite"><p class="tb-fine">Times appear here.</p></div>
+        </fieldset>
+        <a class="tb-btn tb-btn--primary tb-btn--lg tb-btn--block tb-book__go" href="{{ bookings.url | default: '/book' | escape }}" data-tb-book-go aria-disabled="true">Choose a time</a>
+        <button type="submit" class="tb-btn tb-btn--primary tb-btn--block tb-book__nojs">Find a table</button>
+        <p class="tb-fine tb-book__next"><span class="tb-book__n" aria-hidden="true">4</span> Your details on the next step. It takes under a minute.</p>
+      </form>
+    </div>
+  </div>
+</section>
+{%- elsif request.query.theme_editor == '1' -%}
+<section class="tb-section"><div class="tb-container"><p class="tb-notice">Book a table: shows here once online table bookings are on for this branch.</p></div></section>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Book a table",
+  "description": "Guests, date and time in three taps, then confirm on the booking page.",
+  "icon": "CalendarDays",
+  "settings": [
+    { "type": "select", "id": "layout", "label": "Layout", "default": "panel", "options": [
+      { "value": "panel", "label": "Text and booking form" },
+      { "value": "compact", "label": "Booking form only" }
+    ] },
+    { "type": "text", "id": "eyebrow", "label": "Small heading", "default": "Table bookings" },
+    { "type": "text", "id": "title", "label": "Title", "default": "Book a table" },
+    { "type": "textarea", "id": "text", "label": "Text", "default": "Lunch, dinner or a celebration: pick a time and we'll save your table." }
+  ],
+  "presets": [ { "name": "Book a table", "category": "Bookings", "settings": {} } ]
+}
+{% endschema %}

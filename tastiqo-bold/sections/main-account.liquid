@@ -27,9 +27,39 @@
         <div data-tb-orders data-limit="3"><p class="tb-fine">Loading…</p></div>
         <a class="tb-linkbtn" href="/account/orders">All orders →</a>
       </div>
+      {%- if loyalty.enabled -%}
+      <a class="tb-card tb-acc-rewards" href="/account/rewards">
+        <span class="tb-acc-rewards__icon" aria-hidden="true">{% render 'icon', name: 'star' %}</span>
+        <span><strong>{{ loyalty.name | default: 'My rewards' | escape }}</strong><br><span class="tb-fine">{{ loyalty.headline | escape }}</span></span>
+        <span class="tb-acc-rewards__bal" data-tb-loyalty-chip hidden><span data-tb-loyalty-balance></span></span>
+      </a>
+      {%- endif -%}
+      {%- if bookings.enabled or bookings.any_branch -%}
+      <div class="tb-card" data-tb-mybookings hidden>
+        <h2 class="tb-card__title">My table bookings</h2>
+        <div data-tb-mybookings-list><p class="tb-fine">Loading…</p></div>
+        <a class="tb-linkbtn" href="{{ bookings.url | default: '/book' | escape }}">Book a table →</a>
+      </div>
+      {%- endif -%}
       <div class="tb-card">
         <h2 class="tb-card__title">Saved addresses</h2>
         <div data-tb-acc-addresses><p class="tb-fine">Loading…</p></div>
+        <details class="tb-newaddr" data-tb-acc-newaddr>
+          <summary>+ Add an address</summary>
+          <form data-tb-acc-addr-form novalidate>
+            <div class="tb-locate">
+              <button type="button" class="tb-btn tb-btn--secondary tb-btn--sm" data-tb-acc-geo>{% render 'icon', name: 'locate' %} Locate me</button>
+              <span class="tb-fine" data-tb-acc-geo-status role="status" aria-live="polite">Drop a pin at your door.</span>
+            </div>
+            <label class="tb-field"><span class="tb-field__label">Label</span><input name="label" maxlength="40" placeholder="Home, Work…" autocomplete="off"></label>
+            <label class="tb-field"><span class="tb-field__label">House / street</span><input name="address_line1" autocomplete="address-line1" required maxlength="200"></label>
+            <label class="tb-field"><span class="tb-field__label">Area / landmark <span class="tb-fine">(optional)</span></span><input name="address_line2" autocomplete="address-line2" maxlength="200"></label>
+            <label class="tb-field"><span class="tb-field__label">City</span><input name="city" autocomplete="address-level2" maxlength="80"></label>
+            <label class="tb-field"><span class="tb-field__label">Notes for the rider <span class="tb-fine">(optional)</span></span><input name="delivery_notes" maxlength="200"></label>
+            <button type="submit" class="tb-btn tb-btn--primary">Save address</button>
+            <p class="tb-error" role="alert" data-tb-acc-addr-error hidden></p>
+          </form>
+        </details>
       </div>
       <p><button type="button" class="tb-btn tb-btn--secondary" data-tb-logout>Sign out</button></p>
     </div>

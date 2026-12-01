@@ -41,6 +41,12 @@
       {%- if s.show_phone and restaurant.phone.size > 0 -%}
         <a class="tb-iconbtn tb-hide-sm" href="{{ restaurant.phone | phone_link | escape }}" aria-label="Call {{ restaurant.phone | escape }}">{% render 'icon', name: 'phone' %}</a>
       {%- endif -%}
+      {%- if s.show_booking and bookings.enabled -%}
+        <a class="tb-btn tb-btn--secondary tb-btn--sm tb-hide-sm tb-header__book" href="{{ bookings.url | default: '/book' | escape }}">{% render 'icon', name: 'calendar' %} {{ s.booking_label | default: 'Book a table' | escape }}</a>
+      {%- endif -%}
+      {%- if loyalty.enabled -%}
+        <a class="tb-loyaltychip" href="/account/rewards" data-tb-loyalty-chip hidden>{% render 'icon', name: 'star' %}<span data-tb-loyalty-balance></span></a>
+      {%- endif -%}
       {%- if s.show_account -%}
         <a class="tb-iconbtn tb-hide-sm" href="/account" aria-label="My account" data-tb-account-link>{% render 'icon', name: 'user' %}</a>
       {%- endif -%}
@@ -79,6 +85,9 @@
           </li>
         {%- endfor -%}
         <li><a href="/account/orders">My orders</a></li>
+        {%- if loyalty.enabled -%}<li><a href="/account/rewards">{{ loyalty.name | default: 'My rewards' | escape }}</a></li>{%- endif -%}
+        {%- if bookings.enabled -%}<li><a href="{{ bookings.url | default: '/book' | escape }}">Book a table</a></li>{%- endif -%}
+        {%- if gift_cards.enabled -%}<li><a href="{{ gift_cards.url | default: '/gift-cards' | escape }}">Gift cards</a></li>{%- endif -%}
         <li><a href="/account">My account</a></li>
       </ul>
     </nav>
@@ -104,6 +113,8 @@
     { "type": "checkbox", "id": "show_mode_pill", "label": "Show Delivery / Pickup pill", "default": true, "info": "Shows the order type and branch or area; customers tap it to change." },
     { "type": "checkbox", "id": "show_account", "label": "Show account icon", "default": true },
     { "type": "checkbox", "id": "show_phone", "label": "Show phone icon", "default": false },
+    { "type": "checkbox", "id": "show_booking", "label": "Show 'Book a table' (desktop)", "default": true, "info": "Only when table bookings are switched on for this branch." },
+    { "type": "text", "id": "booking_label", "label": "Booking button text", "default": "Book a table" },
     { "type": "checkbox", "id": "use_account_logo", "label": "Use the logo from Settings when no theme logo is set", "default": true },
     { "type": "text", "id": "cta_label", "label": "Button text (desktop)", "default": "", "placeholder": "Order now", "info": "Leave empty for no button." },
     { "type": "url", "id": "cta_link", "label": "Button link", "default": "/menu" }

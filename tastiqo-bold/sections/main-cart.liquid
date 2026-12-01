@@ -41,9 +41,9 @@
                 <label class="tb-field"><span class="tb-field__label">House / street</span><input name="address_line1" autocomplete="address-line1" required maxlength="200" placeholder="House 12, Street 4, Block B"></label>
                 <label class="tb-field"><span class="tb-field__label">Nearest landmark <span class="tb-fine">(optional)</span></span><input name="address_line2" autocomplete="address-line2" maxlength="200"></label>
                 <label class="tb-field"><span class="tb-field__label">Notes for the rider <span class="tb-fine">(optional)</span></span><input name="delivery_notes" maxlength="200" placeholder="Ring the bell twice"></label>
-                <div class="tb-row">
-                  <button type="button" class="tb-btn tb-btn--secondary tb-btn--sm" data-tb-co-geo>{% render 'icon', name: 'pin' %} Use my current location</button>
-                  <span class="tb-fine" data-tb-co-geo-status>Helps the rider find you.</span>
+                <div class="tb-locate">
+                  <button type="button" class="tb-btn tb-btn--secondary tb-btn--sm" data-tb-co-geo>{% render 'icon', name: 'locate' %} Locate me</button>
+                  <span class="tb-fine" data-tb-co-geo-status role="status" aria-live="polite">Drop a pin at your door so the rider finds you first time.</span>
                 </div>
                 <button type="submit" class="tb-btn tb-btn--primary">Save address</button>
               </form>
@@ -59,6 +59,51 @@
           </div>
         </div>
         <div class="tb-card">
+          <details class="tb-allergy" data-tb-co-allergy-wrap>
+            <summary class="tb-allergy__toggle">{% render 'icon', name: 'shield' %}<span><strong>Any food allergies?</strong><br><span class="tb-fine">Tell the kitchen before we cook.</span></span>{% render 'icon', name: 'chevron-down' %}</summary>
+            <div data-tb-co-allergy>
+              {%- if allergens.all.size > 0 -%}
+                <fieldset class="tb-af__group">
+                  <legend>I'm allergic to</legend>
+                  <div class="tb-af__grid">
+                    {%- for a in allergens.all -%}
+                      {%- capture tq_c -%}{% render 'css-color', v: a.color %}{%- endcapture -%}
+                      <label class="tb-af__opt"{% if tq_c.size > 0 %} style="--al: {{ tq_c }}"{% endif %}><input type="checkbox" name="tb-allergy" value="{{ a.key | escape }}"><span class="tb-al">{%- render 'allergen-glyph', key: a.key -%}</span><span>{{ a.name | escape }}</span></label>
+                    {%- endfor -%}
+                  </div>
+                </fieldset>
+              {%- endif -%}
+              <label class="tb-field"><span class="tb-field__label">Allergy note for the kitchen <span class="tb-fine">(optional)</span></span><textarea rows="2" maxlength="500" data-tb-allergy-note placeholder="e.g. Severe peanut allergy, no shared fryer please"></textarea></label>
+              <p class="tb-fine">{{ allergens.notice | default: 'If you have a severe allergy, please also call us before ordering.' | escape }}{% if restaurant.phone.size > 0 %} <a href="{{ restaurant.phone | phone_link | escape }}">{{ restaurant.phone | escape }}</a>{% endif %}</p>
+            </div>
+          </details>
+        </div>
+        {%- if promotions.enabled or loyalty.enabled -%}
+        <div class="tb-card">
+          <h2 class="tb-card__title">Offers &amp; rewards</h2>
+          {%- if promotions.enabled -%}
+          <div class="tb-co-promo" data-tb-co-promo>
+            <form class="tb-co-promo__form" data-tb-promo-form novalidate>
+              <label class="tq-sr" for="tb-promo-code">Promo code</label>
+              <input id="tb-promo-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="Promo code">
+              <button type="submit" class="tb-btn tb-btn--secondary tb-btn--sm">Apply</button>
+            </form>
+            <p class="tb-co-promo__msg" data-tb-promo-msg role="status" aria-live="polite"></p>
+            <button type="button" class="tb-linkbtn" data-tb-promo-remove hidden>Remove code</button>
+            {%- for promo in promotions.offers limit: 3 -%}
+              <p class="tb-co-offer"><span class="tq-badge tq-badge--promo">{{ promo.badge | escape }}</span> {{ promo.name | escape }}{% if promo.schedule.size > 0 %} <span class="tb-fine">{{ promo.schedule | escape }}</span>{% endif %}</p>
+            {%- endfor -%}
+          </div>
+          {%- endif -%}
+          {%- if loyalty.enabled -%}
+          <div class="tb-co-rewards" data-tb-co-rewards>
+            <h3 class="tb-field__label">{% render 'icon', name: 'star' %} {{ loyalty.name | default: 'Rewards' | escape }}</h3>
+            <div data-tb-rw-co-body><p class="tb-fine">{{ loyalty.headline | escape }}</p></div>
+          </div>
+          {%- endif -%}
+        </div>
+        {%- endif -%}
+        <div class="tb-card">
           <h2 class="tb-card__title">4. Payment</h2>
           <label class="tb-opt"><input type="radio" name="tb-pay" value="cash" checked><span class="tb-opt__label"><strong>Cash</strong> — pay on delivery or at pickup</span></label>
           {%- if theme.checkout_note.size > 0 -%}<p class="tb-fine">{{ theme.checkout_note | escape }}</p>{%- endif -%}
@@ -69,7 +114,9 @@
           <h2 class="tb-card__title">Summary</h2>
           <div class="tb-sumrow"><span>Subtotal</span><span data-tb-co-subtotal></span></div>
           <div class="tb-sumrow" data-tb-co-feerow hidden><span>Delivery fee</span><span data-tb-co-fee></span></div>
+          <div data-tb-co-adjustments></div>
           <div class="tb-sumrow tb-sumrow--total"><span>Estimated total</span><strong data-tb-co-total></strong></div>
+          <p class="tb-co-earn" data-tb-co-earn hidden></p>
           <p class="tb-fine">Final prices, taxes and fees are confirmed when you place the order.</p>
           <p class="tb-notice" data-tb-co-minorder hidden></p>
           {%- unless restaurant.is_open -%}<p class="tb-notice tb-notice--warn">We're closed right now. {% render 'open-status', is_open: restaurant.is_open, hours: restaurant.hours %}</p>{%- endunless -%}

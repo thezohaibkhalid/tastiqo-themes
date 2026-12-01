@@ -1,0 +1,82 @@
+{%- comment -%}
+  Rewards explainer for the homepage (uk-loyalty contract: `loyalty`).
+  Shows only when the restaurant's rewards program is on; in the editor
+  preview it leaves a note instead. Signed-in members see their balance
+  (features.js fills [data-tb-loyalty-chip]); everyone else gets a "Join"
+  button to /account/rewards (sign in + join with marketing consent).
+  layout: steps (three steps + tiers) | banner (one strip).
+{%- endcomment -%}
+{%- assign s = section.settings -%}
+{%- assign tq_layout = s.layout | default: 'steps' -%}
+{%- if loyalty.enabled -%}
+  {%- capture tq_earn -%}
+    {%- case loyalty.kind -%}
+      {%- when 'points' -%}{{ loyalty.points_per_unit | default: 1 }} point{% if loyalty.points_per_unit != 1 %}s{% endif %} for every {{ localization.currency_symbol | default: '£' }}1 you spend
+      {%- when 'stamps' -%}A stamp {% if loyalty.stamp_per == 'order' %}on every order{% else %}for every eligible item{% endif %}: collect {{ loyalty.stamps_per_reward }} for a free one
+      {%- else -%}{{ loyalty.cashback_percent }}% back on every order, as credit
+    {%- endcase -%}
+  {%- endcapture -%}
+  {%- capture tq_spend -%}
+    {%- case loyalty.kind -%}
+      {%- when 'points' -%}Use points at checkout{% if loyalty.point_value_per_100Money.size > 0 %}: 100 points = {{ loyalty.point_value_per_100Money }}{% endif %}
+      {%- when 'stamps' -%}Your free reward is waiting at checkout
+      {%- else -%}Spend your credit at checkout{% if loyalty.max_redeem_percent > 0 and loyalty.max_redeem_percent < 100 %}, up to {{ loyalty.max_redeem_percent }}% of an order{% endif %}
+    {%- endcase -%}
+  {%- endcapture -%}
+<section class="tb-section tb-loyalty tb-loyalty--{{ tq_layout | escape }}" aria-labelledby="tb-loy-{{ section.id }}">
+  <div class="tb-container">
+    <div class="tb-loyalty__card">
+      <div class="tb-loyalty__intro">
+        <span class="tq-head__eyebrow">{{ s.eyebrow | default: 'Rewards' | escape }}</span>
+        <h2 class="tb-loyalty__title" id="tb-loy-{{ section.id }}">{{ s.title | default: loyalty.name | default: 'Rewards' | escape }}</h2>
+        <p class="tb-loyalty__headline">{{ loyalty.headline | default: tq_earn | escape }}</p>
+        {%- if loyalty.signup_bonus > 0 -%}<p class="tb-loyalty__bonus">{% render 'icon', name: 'gift' %} <span><strong>{{ loyalty.signup_bonusMoney | escape }}</strong> welcome bonus when you join</span></p>{%- endif -%}
+        <div class="tb-loyalty__cta">
+          <a class="tb-btn tb-btn--primary" href="/account/rewards">{{ s.button_label | default: 'Join free' | escape }}</a>
+          <a class="tb-loyalty__mine" href="/account/rewards" data-tb-loyalty-chip hidden>{% render 'icon', name: 'star' %} You have <strong data-tb-loyalty-balance></strong></a>
+        </div>
+      </div>
+      {%- if tq_layout == 'steps' -%}
+      <ol class="tb-loyalty__steps" role="list">
+        <li><span class="tb-loyalty__num" aria-hidden="true">1</span><strong>Order</strong><span>Online, in the app or at the counter</span></li>
+        <li><span class="tb-loyalty__num" aria-hidden="true">2</span><strong>Earn</strong><span>{{ tq_earn | strip | escape }}</span></li>
+        <li><span class="tb-loyalty__num" aria-hidden="true">3</span><strong>Treat yourself</strong><span>{{ tq_spend | strip | escape }}</span></li>
+      </ol>
+      {%- endif -%}
+    </div>
+    {%- if loyalty.tiers.size > 1 and s.show_tiers -%}
+      <ul class="tb-loyalty__tiers" role="list" aria-label="Membership tiers">
+        {%- for t in loyalty.tiers -%}
+          {%- capture tq_tc -%}{% render 'css-color', v: t.color %}{%- endcapture -%}
+          <li{% if tq_tc.size > 0 %} style="--tier: {{ tq_tc }}"{% endif %}><strong>{{ t.name | escape }}</strong><span>{% if t.min_spend > 0 %}Spend {{ t.min_spendMoney | escape }} a year{% else %}When you join{% endif %}</span>{% if t.multiplier > 1 %}<em>{{ t.multiplier }}× rewards</em>{% endif %}</li>
+        {%- endfor -%}
+      </ul>
+    {%- endif -%}
+    {%- if loyalty.terms.size > 0 -%}<details class="tb-loyalty__terms"><summary>Terms</summary><p class="tb-fine">{{ loyalty.terms | escape | newline_to_br }}</p></details>{%- endif -%}
+  </div>
+</section>
+{%- elsif request.query.theme_editor == '1' -%}
+<section class="tb-section"><div class="tb-container"><p class="tb-notice">Rewards section: shows here once your loyalty program is switched on (Marketing → Loyalty).</p></div></section>
+{%- endif -%}
+
+{% schema %}
+{
+  "name": "Rewards explainer",
+  "description": "How your loyalty program works, with a Join button. Hidden until rewards are switched on.",
+  "icon": "Star",
+  "settings": [
+    { "type": "select", "id": "layout", "label": "Layout", "default": "steps", "options": [
+      { "value": "steps", "label": "Three steps" },
+      { "value": "banner", "label": "Slim banner" }
+    ] },
+    { "type": "text", "id": "eyebrow", "label": "Small heading", "default": "Rewards" },
+    { "type": "text", "id": "title", "label": "Title", "default": "", "info": "Leave empty to use your program's name." },
+    { "type": "text", "id": "button_label", "label": "Button text", "default": "Join free" },
+    { "type": "checkbox", "id": "show_tiers", "label": "Show membership tiers", "default": true }
+  ],
+  "presets": [
+    { "name": "Rewards explainer", "category": "Rewards & offers", "settings": { "layout": "steps" } },
+    { "name": "Rewards banner", "category": "Rewards & offers", "settings": { "layout": "banner" } }
+  ]
+}
+{% endschema %}
