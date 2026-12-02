@@ -315,44 +315,171 @@
 
     /* ── Meal deals (bundles) ──────────────────────────────────────── */
     var bundleDlg = $('[data-tb-bundle-modal]');
+    function dishMods(productId) {
+      var btn = d.querySelector('[data-tq-add][data-id="' + productId + '"]');
+      var modsEl = btn && btn.parentNode && btn.parentNode.querySelector('script[data-tq-mods]');
+      if (!modsEl) return [];
+      try { return JSON.parse(modsEl.textContent) || []; } catch (x) { return []; }
+    }
+    function comboSteps(bundle) {
+      var groups = (bundle.groups || []).slice().sort(function (a, b) { return (a.sort_order || 0) - (b.sort_order || 0); });
+      var steps = [];
+      groups.forEach(function (g) {
+        var same = g.min_choices === g.max_choices;
+        var count = same ? Math.max(g.max_choices || 1, 1) : Math.max(g.min_choices || 1, 1);
+        for (var i = 0; i < count; i++) steps.push({ group: g, nth: i + 1, count: count });
+      });
+      return steps;
+    }
+    function slotTitle(step) {
+      if (step.count <= 1) return step.group.name;
+      var n = step.nth, teen = n % 100;
+      var suf = (teen >= 11 && teen <= 13) ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+      return n + suf + ' ' + step.group.name;
+    }
     function openBundle(bundle) {
       if (!bundleDlg) return;
       var body = $('[data-tb-bundle-body]', bundleDlg), err = $('[data-tb-bundle-error]', bundleDlg), btn = $('[data-tb-bundle-add]', bundleDlg);
-      $('[data-tb-bundle-title]', bundleDlg).textContent = bundle.name;
-      $('[data-tb-bundle-desc]', bundleDlg).textContent = bundle.description || '';
-      body.innerHTML = (bundle.groups || []).map(function (g, gi) {
-        var multi = (g.max_choices || 1) > 1, step = gi + 1;
-        return '<fieldset class="tb-group" data-tb-bgroup data-id="' + esc(g.id) + '" data-min="' + (g.min_choices || 1) + '" data-max="' + (g.max_choices || 1) + '">' +
-          '<legend class="tb-group__title"><span><span class="tb-bstep">' + step + '</span> ' + esc(g.name) + '</span><span class="tb-group__rule">' + (multi ? 'Choose up to ' + g.max_choices : 'Choose 1') + '</span></legend>' +
-          (g.options || []).map(function (o) {
-            var up = Number(o.upcharge) || 0;
-            return '<label class="tb-opt"><input type="' + (multi ? 'checkbox' : 'radio') + '" name="b-' + esc(g.id) + '" value="' + esc(o.product_id) + '" data-up="' + up + '" data-name="' + esc(o.name) + '">' +
-              (o.image_url ? '<img class="tb-opt__img" src="' + esc(o.image_url) + '" alt="" width="44" height="44" loading="lazy">' : '') +
-              '<span class="tb-opt__label">' + esc(o.name) + '</span>' + (up ? '<span class="tb-opt__price">+' + money(up) + '</span>' : '') + '</label>';
-          }).join('') + '</fieldset>';
-      }).join('');
-      err.hidden = true;
-      function total() { var t = Number(bundle.price) || 0; $$('input:checked', body).forEach(function (i) { t += Number(i.getAttribute('data-up')) || 0; }); return t; }
-      function refresh() {
-        $$('[data-tb-bgroup]', body).forEach(function (g) {
-          var max = +g.getAttribute('data-max'), boxes = $$('input[type=checkbox]', g), n = boxes.filter(function (b) { return b.checked; }).length;
-          boxes.forEach(function (b) { b.disabled = !b.checked && n >= max; });
+      var steps = comboSteps(bundle), open = 0;
+      function defaults(productId) {
+        var picked = {};
+        (dishMods(productId) || []).forEach(function (mg) {
+          var ids = (mg.options || []).filter(function (o) { return o.is_default; }).map(function (o) { return o.id; });
+          if (!ids.length) return;
+          picked[mg.id] = Number(mg.max) === 1 ? ids.slice(0, 1) : ids;
         });
-        btn.textContent = 'Add meal deal · ' + money(total());
+        return picked;
       }
-      body.onchange = function () { err.hidden = true; refresh(); };
-      btn.onclick = function () {
-        var choices = [], names = [], bad = null;
-        $$('[data-tb-bgroup]', body).forEach(function (g) {
-          var picked = $$('input:checked', g), min = +g.getAttribute('data-min');
-          if (picked.length < min && !bad) bad = g;
-          picked.forEach(function (i) { choices.push({ group_id: g.getAttribute('data-id'), product_id: i.value, modifier_ids: [] }); names.push(i.getAttribute('data-name')); });
+      var slots = steps.map(function (s) {
+        var only = (s.group.options || []).length === 1 ? s.group.options[0].product_id : null;
+        return { productId: only, picked: only ? defaults(only) : {} };
+      });
+      function optionOf(i) {
+        var id = slots[i] && slots[i].productId;
+        return ((steps[i] && steps[i].group.options) || []).filter(function (o) { return o.product_id === id; })[0];
+      }
+      function chosenMods(i) {
+        var out = [];
+        (dishMods(slots[i].productId) || []).forEach(function (mg) {
+          var ids = slots[i].picked[mg.id] || [];
+          (mg.options || []).forEach(function (o) { if (ids.indexOf(o.id) >= 0) out.push({ group: mg, option: o }); });
         });
-        if (bad) { err.textContent = 'Please choose: ' + $('legend span', bad).textContent.replace(/^\d+\s*/, ''); err.hidden = false; $('input', bad).focus(); return; }
-        TB.Cart.add({ id: 'bundle:' + bundle.id, name: bundle.name, image: bundle.image_url || '', url: '', unit: total(), qty: 1, mods: [{ id: '', label: names.join(' + ') }], notes: '', bundle: { bundle_id: bundle.id, choices: choices } });
+        return out;
+      }
+      function slotReady(i) {
+        if (!slots[i] || !slots[i].productId) return false;
+        var bad = false;
+        (dishMods(slots[i].productId) || []).forEach(function (mg) {
+          var n = (slots[i].picked[mg.id] || []).length, min = Number(mg.min) || 0, max = Number(mg.max) || 0;
+          if ((mg.required && n === 0) || (min > 0 && n < min) || (max > 0 && n > max)) bad = mg;
+        });
+        return bad ? false : true;
+      }
+      function firstBad() {
+        for (var i = 0; i < steps.length; i++) if (!slotReady(i)) return i;
+        return -1;
+      }
+      function extra(i) {
+        var o = optionOf(i), n = o ? (Number(o.upcharge) || 0) : 0;
+        chosenMods(i).forEach(function (m) { n += Number(m.option.price_delta) || 0; });
+        return n;
+      }
+      function running() {
+        var t = Number(bundle.price) || 0;
+        slots.forEach(function (_, i) { t += extra(i); });
+        return t;
+      }
+      function row(label, price, on, attrs, box) {
+        return '<button type="button" class="tb-acc__row' + (on ? ' is-on' : '') + '" ' + attrs + ' aria-pressed="' + on + '">' +
+          '<span class="tb-acc__name">' + esc(label) + '</span>' +
+          (price > 0 ? '<span class="tb-acc__price">+' + money(price) + '</span>' : '') +
+          '<span class="tb-acc__radio' + (box ? ' is-box' : '') + '"></span></button>';
+      }
+      function paint() {
+        $('[data-tb-bundle-title]', bundleDlg).textContent = bundle.name || 'Combo';
+        $('[data-tb-bundle-desc]', bundleDlg).textContent = bundle.description || 'Choose each part. Every choice is on this page.';
+        var html = '<div class="tb-acc">';
+        steps.forEach(function (step, i) {
+          var slot = slots[i], expanded = open === i, groups = slot.productId ? (dishMods(slot.productId) || []) : [];
+          var names = chosenMods(i).map(function (m) { return m.option.label; });
+          var dish = optionOf(i);
+          var summary = names.length ? names.join(', ') : ((step.group.options || []).length > 1 && dish ? dish.name : '');
+          html += '<section class="tb-acc__card' + (expanded ? ' is-open' : '') + '">';
+          html += '<button type="button" class="tb-acc__head" data-tb-acc="' + i + '" aria-expanded="' + expanded + '">' +
+            '<span class="tb-acc__title">' + esc(slotTitle(step)) + '</span><span class="tb-acc__req">Required</span>' +
+            (!expanded && summary ? '<span class="tb-acc__pick">' + esc(summary) + '</span>' : '') +
+            '<span class="tb-acc__chev"></span></button>';
+          if (expanded) {
+            html += '<div class="tb-acc__body">';
+            var opts = step.group.options || [];
+            if (opts.length === 1 && !groups.length) html += row(opts[0].name, 0, true, 'data-tb-stay="' + i + '"', false);
+            if (opts.length > 1) opts.forEach(function (o) {
+              html += row(o.name, Number(o.upcharge) || 0, o.product_id === slot.productId, 'data-tb-dish="' + i + '" data-id="' + esc(o.product_id) + '"', false);
+            });
+            groups.forEach(function (mg) {
+              var max = Number(mg.max) || 0, multi = max !== 1;
+              var rule = (mg.required || Number(mg.min) > 0 ? 'Required' : 'Optional') + (max > 1 ? ' · up to ' + max : '');
+              html += '<p class="tb-acc__sub">' + esc(mg.title) + ' · ' + esc(rule) + '</p>';
+              (mg.options || []).forEach(function (o) {
+                var on = (slot.picked[mg.id] || []).indexOf(o.id) >= 0;
+                html += row(o.label, Number(o.price_delta) || 0, on, 'data-tb-mod="' + i + '" data-gid="' + esc(mg.id) + '" data-id="' + esc(o.id) + '"', multi);
+              });
+            });
+            html += '</div>';
+          }
+          html += '</section>';
+        });
+        body.innerHTML = html + '</div>';
+        err.hidden = true;
+        var ok = firstBad() < 0 && steps.length > 0;
+        btn.textContent = 'Add combo · ' + money(running());
+        btn.disabled = !ok;
+        var card = body.querySelector('.tb-acc__card.is-open');
+        if (card && card.scrollIntoView) card.scrollIntoView({ block: 'nearest' });
+      }
+      function advance(i) { if (slotReady(i) && i + 1 < steps.length) open = i + 1; }
+      body.onclick = function (e) {
+        var head = e.target.closest && e.target.closest('[data-tb-acc]');
+        if (head && body.contains(head)) { var n = Number(head.getAttribute('data-tb-acc')); open = open === n ? -1 : n; paint(); return; }
+        var dish = e.target.closest && e.target.closest('[data-tb-dish]');
+        if (dish && body.contains(dish)) {
+          var i = Number(dish.getAttribute('data-tb-dish')), id = dish.getAttribute('data-id');
+          slots[i] = { productId: id, picked: defaults(id) };
+          advance(i); paint(); return;
+        }
+        var mod = e.target.closest && e.target.closest('[data-tb-mod]');
+        if (mod && body.contains(mod)) {
+          var j = Number(mod.getAttribute('data-tb-mod')), gid = mod.getAttribute('data-gid'), oid = mod.getAttribute('data-id');
+          var mg = (dishMods(slots[j].productId) || []).filter(function (g) { return g.id === gid; })[0];
+          if (!mg) return;
+          var cur = (slots[j].picked[gid] || []).slice(), at = cur.indexOf(oid), max = Number(mg.max) || 0;
+          if (at >= 0) { if (!(max === 1 && mg.required)) cur.splice(at, 1); }
+          else if (max === 1) cur = [oid];
+          else if (!(max > 0 && cur.length >= max)) cur.push(oid);
+          slots[j].picked[gid] = cur;
+          advance(j); paint(); return;
+        }
+        var stay = e.target.closest && e.target.closest('[data-tb-stay]');
+        if (stay && body.contains(stay)) { advance(Number(stay.getAttribute('data-tb-stay'))); paint(); }
+      };
+      btn.onclick = function () {
+        var bad = firstBad();
+        if (bad >= 0) { open = bad; err.textContent = 'Please choose: ' + slotTitle(steps[bad]); err.hidden = false; paint(); return; }
+        var done = steps.map(function (step, i) {
+          var o = optionOf(i) || { name: '', upcharge: 0 }, mods = chosenMods(i);
+          return {
+            group_id: step.group.id, product_id: slots[i].productId,
+            modifier_ids: mods.map(function (m) { return m.option.id; }),
+            label: mods.length ? o.name + ' (' + mods.map(function (m) { return m.option.label; }).join(', ') + ')' : o.name,
+            extra: extra(i)
+          };
+        });
+        var unit = Number(bundle.price) || 0;
+        done.forEach(function (c) { unit += c.extra; });
+        TB.Cart.add({ id: 'bundle:' + bundle.id + ':' + Date.now(), name: bundle.name, image: bundle.image_url || '', url: '', unit: unit, qty: 1, mods: [{ id: '', label: done.map(function (c) { return c.label; }).join(' + ') }], notes: '', bundle: { bundle_id: bundle.id, choices: done.map(function (c) { return { group_id: c.group_id, product_id: c.product_id, modifier_ids: c.modifier_ids }; }) } });
         TB.closeDialog(bundleDlg); toast(bundle.name + ' added'); TB.bump();
       };
-      refresh();
+      paint();
       TB.openDialog(bundleDlg);
     }
     d.addEventListener('click', function (e) {

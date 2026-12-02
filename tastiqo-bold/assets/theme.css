@@ -547,6 +547,27 @@ dialog.tb-modal[open] { animation: tb-pop .22s cubic-bezier(.2, .8, .2, 1); }
 .tb-opt input { width: 20px; height: 20px; accent-color: var(--c-primary); flex-shrink: 0; }
 .tb-opt__label { flex: 1; }
 .tb-opt__price { font-weight: 700; color: var(--c-muted); font-size: .9rem; }
+/* Combo picker: every slot is a card in one scroll. One card is open. */
+.tb-acc { display: flex; flex-direction: column; gap: 10px; }
+.tb-acc__card { border: 1.5px solid color-mix(in srgb, var(--c-primary) 28%, var(--c-border)); border-radius: 16px; background: color-mix(in srgb, var(--c-primary) 7%, var(--c-surface)); }
+.tb-acc__head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 14px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.tb-acc__title { font-weight: 800; }
+.tb-acc__pick { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--c-muted); font-size: .85rem; }
+.tb-acc__req { flex-shrink: 0; padding: 2px 8px; border: 1px solid color-mix(in srgb, var(--c-primary) 45%, transparent); border-radius: 999px; background: color-mix(in srgb, var(--c-primary) 12%, var(--c-surface)); color: var(--c-primary-text); font-size: .72rem; font-weight: 700; }
+.tb-acc__chev { width: 9px; height: 9px; margin-inline-start: auto; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translateY(-2px); flex-shrink: 0; }
+.tb-acc__card.is-open .tb-acc__chev { transform: rotate(-135deg) translateY(-2px); }
+.tb-acc__body { padding: 0 6px 8px; }
+.tb-acc__sub { margin: 4px 8px 0; font-size: .78rem; font-weight: 700; color: var(--c-muted); }
+.tb-acc__row { display: flex; align-items: center; gap: 12px; width: calc(100% - 4px); min-height: 48px; margin: 4px 2px; padding: 10px 12px; border: 1.5px solid var(--c-border); border-radius: 12px; background: var(--c-surface); color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.tb-acc__row.is-on { border-color: var(--c-primary); }
+.tb-acc__row.is-on .tb-acc__name { font-weight: 700; }
+.tb-acc__name { flex: 1; }
+.tb-acc__price { color: var(--c-muted); font-weight: 600; white-space: nowrap; }
+.tb-acc__radio { width: 24px; height: 24px; border: 2px solid var(--c-muted); border-radius: 50%; background: var(--c-surface); display: grid; place-items: center; flex-shrink: 0; }
+.tb-acc__row.is-on .tb-acc__radio { border-color: var(--c-primary); }
+.tb-acc__row.is-on .tb-acc__radio::after { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--c-primary); }
+.tb-acc__radio.is-box { border-radius: 6px; }
+.tb-acc__row.is-on .tb-acc__radio.is-box::after { width: 10px; height: 10px; border-radius: 2px; }
 .tb-qty { display: inline-flex; align-items: center; border: 1.5px solid var(--c-border); border-radius: 999px; }
 .tb-qty__btn { display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; color: var(--c-text); cursor: pointer; border-radius: 999px; }
 .tb-qty__btn .tb-icon { width: 18px; height: 18px; }

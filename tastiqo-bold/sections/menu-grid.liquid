@@ -63,6 +63,18 @@
     <p class="tb-empty" data-tb-menu-noresults hidden>No dishes match your search.</p>
   </div>
 </section>
+<dialog class="tb-modal" aria-labelledby="tb-bundle-title-menu-{{ section.id }}" data-tb-bundle-modal>
+  <div class="tb-modal__panel">
+    <button type="button" class="tb-iconbtn tb-modal__close" data-tb-close aria-label="Close">{% render 'icon', name: 'close' %}</button>
+    <div class="tb-modal__body">
+      <h2 class="tb-modal__title" id="tb-bundle-title-menu-{{ section.id }}" data-tb-bundle-title></h2>
+      <p class="tb-fine" data-tb-bundle-desc></p>
+      <div data-tb-bundle-body></div>
+    </div>
+    <p class="tb-error" role="alert" data-tb-bundle-error hidden></p>
+    <div class="tb-modal__foot"><button type="button" class="tb-btn tb-btn--primary tb-btn--block tb-btn--lg" data-tb-bundle-add>Add combo</button></div>
+  </div>
+</dialog>
 
 {% schema %}
 {

@@ -10,7 +10,7 @@
 {%- endcomment -%}
 {%- assign tq_style = style | default: 'image-top' -%}
 {%- assign tq_qa = quick_add | if_nil: theme.quick_add -%}
-<article class="tq-card tq-card--{{ tq_style }}{% if item.isSoldOut %} tq-card--soldout{% endif %}{% if item.happy_hour_active %} tq-card--hh{% endif %}"{% if item.allergenStatus.size > 0 %} data-allergens="{{ item.allergenAttr | escape }}" data-dietary="{{ item.dietaryAttr | escape }}" data-allergen-status="{{ item.allergenStatus | escape }}"{% endif %}>
+<article class="tq-card tq-card--{{ tq_style }}{% if item.isSoldOut %} tq-card--soldout{% endif %}{% if item.happy_hour_active %} tq-card--hh{% endif %}"{% if item.allergenStatus.size > 0 %} data-allergens="{{ item.allergenAttr | escape }}" data-dietary="{{ item.dietaryAttr | escape }}" data-allergen-status="{{ item.allergenStatus | escape }}"{% endif %}{% if item.is_bundle %} data-tb-bundle-card data-tb-bundle="{{ item.bundle | json | escape }}"{% endif %}>
   <div class="tq-card__media">
     {%- if item.imageUrl.size > 0 -%}<img src="{{ item.imageUrl | image_width: 600 | escape }}" srcset="{{ item.imageUrl | image_srcset: '320,480,600,900' | default: item.imageUrl | escape }}" sizes="(min-width: 1100px) 300px, (min-width: 640px) 33vw, 50vw" alt="" width="600" height="450" loading="lazy" decoding="async">{%- else -%}{%- render 'dish-art', name: item.name -%}{%- endif -%}
     {%- if item.isSoldOut -%}<span class="tq-badge tq-badge--secondary">Sold out</span>
@@ -25,7 +25,7 @@
     {%- endif -%}
   </div>
   <div class="tq-card__body">
-    <h3 class="tq-card__title"><a href="{{ item.url | escape }}">{{ item.name | escape }}</a></h3>
+    <h3 class="tq-card__title">{%- if item.is_bundle -%}<span>{{ item.name | escape }}</span>{%- else -%}<a href="{{ item.url | escape }}">{{ item.name | escape }}</a>{%- endif -%}</h3>
     {%- if show_description != false and item.description.size > 0 -%}<p class="tq-card__desc">{{ item.description | escape }}</p>{%- endif -%}
     {%- if theme.show_allergen_icons != false -%}{%- render 'allergen-icons', item: item, mode: 'card' -%}{%- endif -%}
     <div class="tq-card__foot">
@@ -36,10 +36,14 @@
       {%- endif -%}
       {%- if item.hasDiscount and item.happy_hour_active != true -%}<span class="tq-card__was"><span class="tq-sr">Was </span>{{ item.compareAtPriceMoney }}</span>{%- endif -%}
       {%- if tq_qa and item.isSoldOut != true -%}
+        {%- if item.is_bundle -%}
+        <button type="button" class="tq-add" data-tb-bundle-open aria-label="Choose your {{ item.name | escape }}"><span>Choose</span></button>
+        {%- else -%}
         <button type="button" class="tq-add" data-tq-add data-id="{{ item.id | escape }}" data-name="{{ item.name | escape }}" data-price="{{ item.price }}" data-price-money="{{ item.priceMoney | escape }}" data-image="{{ item.imageUrl | escape }}" data-url="{{ item.url | escape }}" aria-label="Add {{ item.name | escape }}{% if item.hasModifiers %} (choose options){% endif %}">
           <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg><span>{{ theme.quick_add_label | default: 'Add' | escape }}</span>
         </button>
         {%- if item.hasModifiers -%}<script type="application/json" data-tq-mods>{{ item.modifier_groups | json }}</script>{%- endif -%}
+        {%- endif -%}
       {%- endif -%}
     </div>
   </div>
