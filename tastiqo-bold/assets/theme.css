@@ -1003,6 +1003,13 @@ html:has(.tb-page--cart, .tb-page--checkout) .tb-floatcart { display: none !impo
 .tb-rw__bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--tier), var(--c-accent)); transition: width .6s ease; }
 .tb-rw__expiring { display: flex; gap: 8px; align-items: center; margin: 0; padding: 10px 12px; border-radius: calc(var(--radius) * .6); background: color-mix(in srgb, var(--c-warning) 30%, transparent); font-weight: 700; font-size: .9rem; }
 .tb-rw__expiring .tb-icon { width: 18px; height: 18px; flex-shrink: 0; }
+.tq-card__points { display: inline-flex; align-items: center; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--c-accent) 28%, var(--c-surface)); color: var(--c-text); font-size: .75rem; font-weight: 800; }
+.tb-rw__shop { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.tb-rw__dish { display: grid; gap: 8px; padding: 10px; border-radius: calc(var(--radius) * .8); background: color-mix(in srgb, var(--c-primary) 6%, var(--c-surface)); border: 1px solid var(--c-border); }
+.tb-rw__dish img, .tb-rw__dish .tb-rw__ph { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: calc(var(--radius) * .6); background: var(--c-surface); }
+.tb-rw__dish .tb-rw__ph { display: grid; place-items: center; font-weight: 800; color: var(--c-muted); }
+.tb-rw__cost { justify-self: start; padding: 3px 8px; border-radius: 999px; background: #e11d48; color: #fff; font-size: .78rem; font-weight: 800; }
+.tb-rw__dish strong { font-size: .95rem; }
 .tb-rw__rewards { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .tb-rw__reward { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 14px; border-radius: calc(var(--radius) * .75); border: 1.5px dashed color-mix(in srgb, var(--c-primary) 45%, var(--c-border)); background: color-mix(in srgb, var(--c-primary) 5%, var(--c-surface)); }
 .tb-rw__reward p { margin: 2px 0 0; }

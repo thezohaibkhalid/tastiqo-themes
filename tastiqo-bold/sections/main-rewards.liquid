@@ -45,12 +45,16 @@
 
     <div class="tb-rewards__grid" data-tb-rw-in hidden>
       <div class="tb-card tb-rw__hero" data-tb-rw-hero></div>
+      <div class="tb-card" data-tb-rw-shopcard hidden>
+        <div class="tb-card__title" style="display:flex;justify-content:space-between;align-items:baseline;gap:12px"><span>Rewards shop</span><a href="/account/rewards/history">Reward history</a></div>
+        <div data-tb-rw-shop><p class="tb-fine">Loading…</p></div>
+      </div>
       <div class="tb-card">
         <h2 class="tb-card__title">Ready to use</h2>
         <div data-tb-rw-rewards><p class="tb-fine">Loading…</p></div>
       </div>
       <div class="tb-card tb-rw__historycard">
-        <h2 class="tb-card__title">History</h2>
+        <h2 class="tb-card__title"><a href="/account/rewards/history">History</a></h2>
         <ol class="tb-rw__timeline" role="list" data-tb-rw-history></ol>
         <button type="button" class="tb-btn tb-btn--secondary tb-btn--sm" data-tb-rw-more hidden>Show older</button>
       </div>

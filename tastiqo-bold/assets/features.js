@@ -115,6 +115,7 @@
         out += '<li class="tb-rw__entry tb-rw__entry--' + esc(e.type) + (e.pending ? ' is-pending' : '') + '">' +
           '<span class="tb-rw__dot" aria-hidden="true"></span>' +
           '<div class="tb-rw__what"><strong>' + esc(e.label || t[0]) + '</strong>' +
+          (e.reason && e.reason !== e.label ? '<span class="tb-fine">' + esc(e.reason) + '</span>' : '') +
           '<span class="tb-fine">' + fmtDay(e.created_at) +
           (e.order_id ? ' · <a href="/account/orders/' + encodeURIComponent(e.order_id) + '">Order #' + esc(e.order_number || '') + '</a>' : '') +
           (e.pending ? ' · available ' + fmtDay(e.available_at) : '') +
@@ -146,6 +147,24 @@
         if (!me.member) { joinEl.hidden = false; return; }
         inEl.hidden = false;
         $('[data-tb-rw-hero]', rp).innerHTML = rewardsHero(me);
+        var shopCard = $('[data-tb-rw-shopcard]', rp);
+        api('GET', '/api/storefront/rewards/catalog').then(function (r) {
+          var body = r.ok && r.body ? r.body : {};
+          var items = body.items || [];
+          if (!shopCard) return;
+          shopCard.hidden = !(body.reward_shop && items.length);
+          var box = $('[data-tb-rw-shop]', rp);
+          if (!box) return;
+          if (!items.length) { box.innerHTML = '<p class="tb-fine">Nothing is in the rewards shop yet.</p>'; return; }
+          box.innerHTML = '<ul class="tb-rw__shop" role="list">' + items.map(function (it) {
+            var img = it.image_url ? '<img src="' + esc(it.image_url) + '" alt="">' : '<div class="tb-rw__ph" aria-hidden="true">' + esc((it.name || '?').slice(0, 1)) + '</div>';
+            return '<li class="tb-rw__dish">' + img +
+              '<span class="tb-rw__cost">' + esc(String(it.reward_price)) + ' points</span>' +
+              '<strong>' + esc(it.name) + '</strong>' +
+              (it.points_earned ? '<span class="tb-fine">Earns ' + esc(String(it.points_earned)) + ' when you pay</span>' : '') +
+              '<button type="button" class="tb-btn tb-btn--primary tb-btn--sm" data-tb-redeem="' + esc(it.id) + '">Get reward</button></li>';
+          }).join('') + '</ul>';
+        });
         api('GET', '/api/storefront/rewards/me/rewards').then(function (r) {
           rewardsCache = r.ok ? (Array.isArray(r.body) ? r.body : (r.body && (r.body.rewards || r.body.data)) || []) : [];
           $('[data-tb-rw-rewards]', rp).innerHTML = rewardsList(rewardsCache);
@@ -162,6 +181,16 @@
         box.insertAdjacentHTML('beforeend', historyHTML(list));
         historyBefore = next || (list.length === 20 ? list[list.length - 1].created_at : null);
         more.hidden = !historyBefore;
+      });
+    }
+    var histPage = $('[data-tb-reward-history]');
+    if (histPage && Auth.token()) {
+      historyBefore = null;
+      var histBox = $('[data-tb-rw-history]', histPage);
+      api('GET', '/api/storefront/rewards/me/history?limit=30').then(function (r) {
+        var list = r.ok ? (Array.isArray(r.body) ? r.body : (r.body && (r.body.entries || r.body.data)) || []) : [];
+        if (!list.length) { histBox.innerHTML = '<li class="tb-fine">No rewards yet. Points show here after a paid order, or when you take a dish from the shop.</li>'; return; }
+        histBox.innerHTML = historyHTML(list);
       });
     }
     if (rp) {
@@ -181,6 +210,19 @@
         });
       });
       d.addEventListener('click', function (e) {
+        var take = e.target.closest && e.target.closest('[data-tb-redeem]');
+        if (take && !take.disabled) {
+          var pid = take.getAttribute('data-tb-redeem');
+          var key = 'shop-' + pid + '-' + Date.now();
+          take.disabled = true;
+          api('POST', '/api/storefront/rewards/redeem', { product_id: pid, quantity: 1 }, { 'Idempotency-Key': key }).then(function (r) {
+            take.disabled = false;
+            if (!r.ok) { toast(TB.errText(r, 'Could not use those points.')); return; }
+            toast('Taken. ' + (r.body && r.body.balance != null ? r.body.balance + ' points left.' : ''));
+            loadRewards(true).then(function () { renderChip(); renderRewardsPage(); });
+          });
+          return;
+        }
         var b = e.target.closest && e.target.closest('[data-tb-use-reward]');
         if (!b) return;
         var rw = rewardsCache[+b.getAttribute('data-tb-use-reward')];

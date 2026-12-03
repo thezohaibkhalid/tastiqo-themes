@@ -28,6 +28,7 @@
         {%- if product.description.size > 0 -%}<p class="tb-pdp__desc">{{ product.description | escape | newline_to_br }}</p>{%- endif -%}
         <p class="tb-pdp__price">
           <span class="tb-price">{{ product.priceMoney }}</span>
+          {%- if product.loyaltyPoints > 0 -%}<span class="tq-card__points">Earns {{ product.loyaltyPoints }} points</span>{%- endif -%}
           {%- if product.hasDiscount -%}<span class="tb-was"><span class="tq-sr">Was </span>{{ product.compareAtPriceMoney }}</span>{%- endif -%}
         </p>
         {%- if product.promo_badge.size > 0 -%}<p class="tb-pdp__promo"><span class="tq-badge tq-badge--promo{% if product.happy_hour_active %} tq-badge--live{% endif %}">{{ product.promo_badge | escape }}</span>{% if product.happy_hour_active and product.happy_hour_price > 0 %} <strong>{{ product.happy_hour_priceMoney }}</strong> right now{% endif %}</p>{%- endif -%}

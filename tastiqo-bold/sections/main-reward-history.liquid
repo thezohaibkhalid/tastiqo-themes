@@ -1,0 +1,22 @@
+{%- comment -%}
+  Reward history (/account/rewards/history). Each row is one ledger
+  entry: what happened, which order or dish it came from, and the points.
+{%- endcomment -%}
+<section class="tb-section tb-rewards" aria-labelledby="tb-hist-title" data-tb-reward-history>
+  <div class="tb-container tb-container--narrow">
+    <nav class="tb-crumbs" aria-label="Breadcrumb"><ol role="list"><li><a href="/account/rewards">Rewards</a></li><li aria-current="page">History</li></ol></nav>
+    <h1 class="tq-head__title" id="tb-hist-title">Reward history</h1>
+    <p class="tq-head__sub">Every point you earned, and every dish you took from the rewards shop.</p>
+    <div class="tb-card">
+      <ol class="tb-rw__timeline" role="list" data-tb-rw-history><li class="tb-fine">Loading…</li></ol>
+    </div>
+  </div>
+</section>
+
+{% schema %}
+{
+  "name": "Reward history",
+  "settings": [],
+  "presets": [ { "name": "Reward history", "category": "Account", "settings": {} } ]
+}
+{% endschema %}

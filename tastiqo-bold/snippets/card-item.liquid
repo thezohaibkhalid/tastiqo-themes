@@ -34,6 +34,7 @@
       {%- else -%}
       <span class="tq-card__price">{{ item.priceMoney }}</span>
       {%- endif -%}
+      {%- if item.loyaltyPoints > 0 -%}<span class="tq-card__points">+{{ item.loyaltyPoints }} pts</span>{%- endif -%}
       {%- if item.hasDiscount and item.happy_hour_active != true -%}<span class="tq-card__was"><span class="tq-sr">Was </span>{{ item.compareAtPriceMoney }}</span>{%- endif -%}
       {%- if tq_qa and item.isSoldOut != true -%}
         {%- if item.is_bundle -%}
