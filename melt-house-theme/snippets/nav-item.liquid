@@ -1,0 +1,16 @@
+{% comment %}
+  One primary or footer link. Home, Menu, About and Contact stay off the bar.
+  link, routes
+{% endcomment %}
+{% assign n_url = link.url | default: '' | downcase %}
+{% assign n_title = link.title | default: '' | downcase | strip %}
+{% assign n_hide = false %}
+{% if n_url == '/' or n_url == '/menu' or n_url == '/about' or n_url == '/contact' %}{% assign n_hide = true %}{% endif %}
+{% if routes.home and n_url == routes.home %}{% assign n_hide = true %}{% endif %}
+{% if routes.menu and n_url == routes.menu %}{% assign n_hide = true %}{% endif %}
+{% if routes.about and n_url == routes.about %}{% assign n_hide = true %}{% endif %}
+{% if routes.contact and n_url == routes.contact %}{% assign n_hide = true %}{% endif %}
+{% if n_title == 'home' or n_title == 'menu' or n_title == 'about' or n_title == 'about us' or n_title == 'about me' or n_title == 'contact' or n_title == 'contact us' %}{% assign n_hide = true %}{% endif %}
+{% unless n_hide %}
+<li>{% if nav_style == 'bar' %}<a class="site-nav__link" href="{{ link.url | escape }}"{% if link.url == request.path %} aria-current="page"{% endif %}>{{ link.title | escape }}</a>{% else %}<a href="{{ link.url | escape }}">{{ link.title | escape }}</a>{% endif %}</li>
+{% endunless %}

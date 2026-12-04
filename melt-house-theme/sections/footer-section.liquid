@@ -25,7 +25,8 @@
     <div class="site-footer__col">
       <h2 class="site-footer__heading">{{ section.settings.links_heading | default: 'Explore' | escape }}</h2>
       <ul class="site-footer__links">
-        {% for link in navigation.footer %}<li><a href="{{ link.url | escape }}">{{ link.title | escape }}</a></li>{% endfor %}
+        {% for link in navigation.footer %}{% render 'nav-item', link: link, routes: routes, nav_style: 'footer' %}{% endfor %}
+        {% if gift_cards.enabled %}<li><a href="{{ gift_cards.url | default: '/gift-cards' | escape }}">Gift cards</a></li>{% endif %}
         <li><a href="{{ routes.locations | default: '/locations' }}">Locations</a></li>
         <li><a href="{{ routes.account_orders | default: '/account/orders' }}">My orders</a></li>
       </ul>

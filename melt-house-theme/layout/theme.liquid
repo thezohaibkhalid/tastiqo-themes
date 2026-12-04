@@ -91,6 +91,7 @@
 {% render 'site-data', restaurant: restaurant, localization: localization, branch: branch, branch_selector: branch_selector, menu_categories: menu_categories, routes: routes, request: request, utils: utils %}
 <script>document.documentElement.className=document.documentElement.className.replace('no-js','js');</script>
 {{ 'theme.js' | asset_url | script_tag }}
+<script src="{{ 'features.js' | asset_url }}" defer></script>
 </head>
 {% assign body_class = 'page-' | append: request.page_type | replace: '/', '-' %}
 <body class="{{ body_class | escape }}{% if s.header_sticky == false %} header-static{% endif %}">

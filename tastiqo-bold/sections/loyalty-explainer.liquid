@@ -23,7 +23,7 @@
       {%- else -%}Spend your credit at checkout{% if loyalty.max_redeem_percent > 0 and loyalty.max_redeem_percent < 100 %}, up to {{ loyalty.max_redeem_percent }}% of an order{% endif %}
     {%- endcase -%}
   {%- endcapture -%}
-<section class="tb-section tb-loyalty tb-loyalty--{{ tq_layout | escape }}" aria-labelledby="tb-loy-{{ section.id }}">
+<section class="tb-section tb-loyalty tb-loyalty--{{ tq_layout | escape }}" aria-labelledby="tb-loy-{{ section.id }}" data-tb-rewards-only hidden>
   <div class="tb-container">
     <div class="tb-loyalty__card">
       <div class="tb-loyalty__intro">

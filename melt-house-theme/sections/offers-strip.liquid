@@ -1,0 +1,35 @@
+{% comment %}Live automatic offers and happy hours. Hidden when there is nothing to show.{% endcomment %}
+{% assign off_n = promotions.offers.size | plus: promotions.happy_hours.size %}
+{% if promotions.enabled and off_n > 0 %}
+<section class="section" aria-labelledby="offers-{{ section.id }}">
+  <div class="container">
+    <h2 class="section-title" id="offers-{{ section.id }}">{{ section.settings.title | default: 'Offers' | escape }}</h2>
+    <ul class="offer-list" role="list">
+      {% for hh in promotions.happy_hours %}
+      <li>
+        <span class="muted">{% if hh.active_now %}On now · {% endif %}{{ hh.badge | default: 'Happy hour' | escape }}</span>
+        <strong>{{ hh.name | escape }}</strong>
+        {% if hh.schedule and hh.schedule != '' %}<span class="muted">{{ hh.schedule | escape }}</span>{% endif %}
+      </li>
+      {% endfor %}
+      {% for o in promotions.offers %}
+      <li>
+        {% if o.badge and o.badge != '' %}<span class="muted">{{ o.badge | escape }}</span>{% endif %}
+        <strong>{{ o.name | escape }}</strong>
+        {% if o.description and o.description != '' %}<span class="muted">{{ o.description | escape }}</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+{% endif %}
+
+{% schema %}
+{
+  "name": "Offers",
+  "settings": [
+    { "type": "text", "id": "title", "label": "Title", "default": "Offers" }
+  ],
+  "presets": [{ "name": "Offers", "category": "Promotions" }]
+}
+{% endschema %}

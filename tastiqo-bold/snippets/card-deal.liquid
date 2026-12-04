@@ -11,9 +11,9 @@
 <article class="tq-deal{% if item.isSoldOut %} tq-deal--soldout{% endif %}">
   <div class="tq-deal__media">
     {%- if item.imageUrl.size > 0 -%}
-      <img src="{{ item.imageUrl | escape }}" alt="" width="800" height="500" loading="lazy" decoding="async">
+      <img src="{{ item.imageUrl | image_width: 800 | escape }}" srcset="{{ item.imageUrl | image_srcset: '400,600,800,1200' | escape }}" sizes="(max-width: 768px) 100vw, 50vw" alt="" width="800" height="500" loading="lazy" decoding="async">
     {%- else -%}
-      <span class="tq-deal__ph" aria-hidden="true">{%- render 'dish-art', name: item.name -%}</span>
+      <span class="tq-deal__ph" aria-hidden="true"></span>
     {%- endif -%}
     <div class="tq-deal__badges">
       {%- if item.isSoldOut -%}<span class="tq-badge tq-badge--secondary">Sold out</span>

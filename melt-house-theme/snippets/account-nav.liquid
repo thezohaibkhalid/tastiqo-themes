@@ -2,6 +2,8 @@
   <ul>
     <li><a class="chip{% if current == 'account' %} is-active{% endif %}" href="{{ routes.account | default: '/account' }}"{% if current == 'account' %} aria-current="page"{% endif %}>Profile and addresses</a></li>
     <li><a class="chip{% if current == 'orders' %} is-active{% endif %}" href="{{ routes.account_orders | default: '/account/orders' }}"{% if current == 'orders' %} aria-current="page"{% endif %}>My orders</a></li>
+    {% if loyalty.enabled %}<li data-mh-when-signed hidden><a class="chip{% if current == 'rewards' %} is-active{% endif %}" href="/account/rewards"{% if current == 'rewards' %} aria-current="page"{% endif %}>Rewards</a></li>{% endif %}
+    {% if bookings.enabled or bookings.any_branch %}<li><a class="chip" href="{{ bookings.url | default: '/book' | escape }}">Book a table</a></li>{% endif %}
     <li><button type="button" class="chip chip--ghost" data-sign-out hidden>Sign out</button></li>
   </ul>
 </nav>

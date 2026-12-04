@@ -32,9 +32,7 @@
     <nav class="site-nav" aria-label="Main">
       <ul class="site-nav__list">
         {% for link in navigation.primary %}
-          {% assign hs_active = false %}{% if link.url == request.path %}{% assign hs_active = true %}{% endif %}
-          {% if link.url == routes.menu and request.page_type == 'collection' %}{% assign hs_active = true %}{% endif %}
-          <li><a class="site-nav__link" href="{{ link.url | escape }}"{% if hs_active %} aria-current="page"{% endif %}>{{ link.title | escape }}</a></li>
+          {% render 'nav-item', link: link, routes: routes, nav_style: 'bar' %}
         {% endfor %}
       </ul>
     </nav>
@@ -43,7 +41,15 @@
       {% if s.show_search != false %}
       <a class="icon-btn icon-btn--on-dark" href="{{ routes.search | default: '/search' }}" aria-label="Search the menu"{% if request.page_type == 'search' %} aria-current="page"{% endif %}>{% render 'icon', name: 'search' %}</a>
       {% endif %}
-      <a class="icon-btn icon-btn--on-dark account-link" href="{{ routes.account | default: '/account' }}" data-account-link{% if request.page_type contains 'customers' %} aria-current="page"{% endif %}>{% render 'icon', name: 'user' %}<span class="account-link__label hide-sm" data-account-label>Sign in</span><span class="visually-hidden" data-account-sr>Account</span></a>
+      <div class="account-menu" data-account-menu>
+        <a class="icon-btn icon-btn--on-dark account-link" href="{{ routes.account | default: '/account' }}" data-account-link{% if request.page_type contains 'customers' %} aria-current="page"{% endif %}>{% render 'icon', name: 'user' %}<span class="account-link__label hide-sm" data-account-label>Sign in</span><span class="visually-hidden" data-account-sr>Account</span></a>
+        <div class="account-menu__panel" data-account-panel hidden>
+          <a href="{{ routes.account | default: '/account' }}">My account</a>
+          <a href="{{ routes.account_orders | default: '/account/orders' }}">My orders</a>
+          {% if loyalty.enabled %}<a href="/account/rewards" data-mh-when-signed hidden>Rewards</a>{% endif %}
+          <button type="button" data-mh-sign-out>Sign out</button>
+        </div>
+      </div>
       {% if s.show_cart != false %}
       <a class="cart-btn" href="{{ routes.cart | default: '/cart' }}" data-open-cart{% if request.page_type == 'cart' %} aria-current="page"{% endif %}>
         {% render 'icon', name: 'cart' %}<span class="visually-hidden">Cart, </span><span class="cart-btn__count" data-cart-count>0</span><span class="visually-hidden"> items</span>
@@ -62,12 +68,7 @@
   <nav aria-label="Mobile">
     <ul class="nav-dialog__list">
       {% for link in navigation.primary %}
-        <li>
-          <a href="{{ link.url | escape }}"{% if link.url == request.path %} aria-current="page"{% endif %}>{{ link.title | escape }}</a>
-          {% if link.children.size > 0 %}
-          <ul class="nav-dialog__sub">{% for child in link.children %}<li><a href="{{ child.url | escape }}"{% if child.url == request.path %} aria-current="page"{% endif %}>{{ child.title | escape }}</a></li>{% endfor %}</ul>
-          {% endif %}
-        </li>
+        {% render 'nav-item', link: link, routes: routes, nav_style: 'drawer' %}
       {% endfor %}
       {% if section.settings.show_location %}<li><a href="{{ routes.locations | default: '/locations' }}" data-open-location>Delivery or takeaway</a></li>{% endif %}
       {% if s.show_search != false %}<li><a href="{{ routes.search | default: '/search' }}">Search</a></li>{% endif %}

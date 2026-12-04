@@ -596,8 +596,14 @@
     });
 
     /* ── Table booking quick flow ──────────────────────────────────── */
+    $$('[data-tb-rewards-only]').forEach(function (el) { el.hidden = !Auth.token(); });
+    TB.onAuth(function () { $$('[data-tb-rewards-only]').forEach(function (el) { el.hidden = !Auth.token(); }); });
     $$('[data-tb-book]').forEach(function (sec) {
       var form = $('form', sec), base = sec.getAttribute('data-api') || '/api/storefront/bookings', timesEl = $('[data-tb-book-times]', sec), go = $('[data-tb-book-go]', sec);
+      if (!Auth.token()) {
+        if (form) form.innerHTML = '<p>Sign in to book a table.</p><p><a class="tb-btn tb-btn--primary" href="/account/login?return=' + encodeURIComponent(location.pathname + location.search) + '">Sign in</a></p>';
+        return;
+      }
       var st = { party: +(form.elements.party.value || 2), date: form.elements.date.value, time: '' };
       function branchId() { return form.elements.branch ? form.elements.branch.value : ''; }
       function href() { return (form.getAttribute('action') || '/book') + '?' + ['branch=' + encodeURIComponent(branchId()), 'party=' + st.party, 'date=' + st.date, st.time ? 'time=' + st.time : ''].filter(Boolean).join('&'); }

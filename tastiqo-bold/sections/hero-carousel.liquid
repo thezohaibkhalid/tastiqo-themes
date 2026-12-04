@@ -72,9 +72,9 @@
         {%- if tq_img.size > 0 -%}
           <picture class="tq-hero__media">
             {%- if b.mobile_image.size > 0 and b.image.size > 0 -%}
-              <source media="(max-width: 767px)" srcset="{{ b.mobile_image | escape }}" width="750" height="1000">
+              <source media="(max-width: 767px)" srcset="{{ b.mobile_image | image_width: 750 | escape }}" width="750" height="1000">
             {%- endif -%}
-            <img src="{{ tq_img | escape }}" alt="{{ b.image_alt | escape }}" width="1600" height="700" decoding="async" {% if tq_i == 1 %}loading="eager" fetchpriority="high"{% else %}loading="lazy" fetchpriority="low"{% endif %}>
+            <img src="{{ tq_img | image_width: 1600 | escape }}" srcset="{{ tq_img | image_srcset: '640,960,1280,1600' | escape }}" sizes="100vw" alt="{{ b.image_alt | escape }}" width="1600" height="700" decoding="async" {% if tq_i == 1 %}loading="eager" fetchpriority="high"{% else %}loading="lazy" fetchpriority="low"{% endif %}>
           </picture>
         {%- else -%}
           <div class="tq-hero__media tq-hero__media--fallback" aria-hidden="true"></div>
@@ -102,7 +102,7 @@
       {%- comment -%} No slides yet (or all scheduled out): one slide from the restaurant profile. {%- endcomment -%}
       <div class="tq-hero__slide" role="group" aria-roledescription="slide" aria-label="1 / 1">
         {%- if restaurant.cover_image.size > 0 -%}
-          <picture class="tq-hero__media"><img src="{{ restaurant.cover_image | escape }}" alt="" width="1600" height="700" loading="eager" fetchpriority="high" decoding="async"></picture>
+          <picture class="tq-hero__media"><img src="{{ restaurant.cover_image | image_width: 1600 | escape }}" srcset="{{ restaurant.cover_image | image_srcset: '640,960,1280,1600' | escape }}" sizes="100vw" alt="" width="1600" height="700" loading="eager" fetchpriority="high" decoding="async"></picture>
         {%- else -%}
           <div class="tq-hero__media tq-hero__media--fallback" aria-hidden="true"></div>
         {%- endif -%}

@@ -1,0 +1,60 @@
+{% comment %}
+  Book a table. Party, date and time, then the booking page takes the guest's details.
+  Hidden when this branch does not take online bookings.
+{% endcomment %}
+{% assign s = section.settings %}
+{% if bookings.enabled or bookings.any_branch %}
+{% assign bk_min = bookings.min_party | default: 1 | round %}
+{% assign bk_max = bookings.max_party | default: 8 | round %}
+{% if bk_max > 12 %}{% assign bk_max = 12 %}{% endif %}
+{% assign bk_party = 2 %}{% if bk_min > 2 %}{% assign bk_party = bk_min %}{% endif %}
+<section class="section" aria-labelledby="book-{{ section.id }}" data-mh-book data-api="{{ bookings.api | default: '/api/storefront/bookings' | escape }}" data-today="{{ utils.today | escape }}">
+  <div class="container">
+    <div class="book-card">
+      <div>
+        <h2 class="section-title" id="book-{{ section.id }}">{{ s.title | default: 'Book a table' | escape }}</h2>
+        {% if s.text and s.text != '' %}<p>{{ s.text | escape }}</p>{% endif %}
+        {% if bookings.message and bookings.message != '' %}<p class="muted">{{ bookings.message | escape }}</p>{% endif %}
+      </div>
+      <form class="book-steps" action="{{ bookings.base_url | default: '/book' | escape }}" method="get">
+        {% if bookings.branches.size > 1 %}
+        <label>Restaurant
+          <select name="branch">{% for b in bookings.branches %}<option value="{{ b.id | escape }}"{% if b.id == branch.id %} selected{% endif %}>{{ b.name | escape }}</option>{% endfor %}</select>
+        </label>
+        {% else %}
+        <input type="hidden" name="branch" value="{{ bookings.branches[0].id | default: branch.id | escape }}">
+        {% endif %}
+        <fieldset>
+          <legend>Guests</legend>
+          <div class="book-chips" role="radiogroup" aria-label="Number of guests">
+            {% for n in (bk_min..bk_max) %}<button type="button" class="book-chip" role="radio" aria-checked="{% if n == bk_party %}true{% else %}false{% endif %}" data-party="{{ n }}">{{ n }}</button>{% endfor %}
+          </div>
+          <select name="party" class="visually-hidden" aria-label="Guests">{% for n in (bk_min..bk_max) %}<option value="{{ n }}"{% if n == bk_party %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+        </fieldset>
+        <fieldset>
+          <legend>Date</legend>
+          <div class="book-chips" role="radiogroup" aria-label="Date" data-mh-book-dates></div>
+          <label class="muted">Another date <input type="date" name="date" value="{{ utils.today | escape }}" min="{{ utils.today | escape }}"></label>
+        </fieldset>
+        <fieldset>
+          <legend>Time</legend>
+          <div data-mh-book-times aria-live="polite"><p class="muted">Times appear here.</p></div>
+        </fieldset>
+        <a class="btn btn--primary" href="{{ bookings.url | default: '/book' | escape }}" data-mh-book-go aria-disabled="true">Choose a time</a>
+        <button type="submit" class="btn btn--primary">Find a table</button>
+      </form>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% schema %}
+{
+  "name": "Book a table",
+  "settings": [
+    { "type": "text", "id": "title", "label": "Title", "default": "Book a table" },
+    { "type": "textarea", "id": "text", "label": "Text", "default": "Pick a time and we will save your table." }
+  ],
+  "presets": [{ "name": "Book a table", "category": "Bookings" }]
+}
+{% endschema %}
