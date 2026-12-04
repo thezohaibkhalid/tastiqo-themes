@@ -1,16 +1,20 @@
 {% comment %}My rewards. Balance and the points shop load after sign-in.{% endcomment %}
-<section class="section" aria-labelledby="rewards-title" data-mh-rewards{% if loyalty.enabled %} data-enabled="1"{% endif %} data-branch="{{ branch.id | escape }}">
-  <div class="container">
-    <nav class="breadcrumb" aria-label="Breadcrumb"><ol><li><a href="{{ routes.account | default: '/account' }}">My account</a></li><li aria-current="page">Rewards</li></ol></nav>
-    <h1 class="page-title" id="rewards-title" data-mh-when-signed hidden>{{ loyalty.name | default: 'My rewards' | escape }}</h1>
-    <div data-mh-rewards-body>
-      {% if loyalty.enabled %}
-      <p class="muted" data-mh-rewards-gate>Sign in to see your rewards.</p>
-      <a class="btn btn--primary" data-mh-rewards-gate href="{{ routes.account_login | default: '/account/login' }}">Sign in</a>
-      {% else %}
-      <p>Rewards are not switched on for this restaurant yet.</p>
-      <a class="btn btn--primary" href="{{ routes.menu | default: '/menu' }}">See the menu</a>
-      {% endif %}
+<section class="section account-page" aria-labelledby="rewards-title" data-mh-rewards{% if loyalty.enabled %} data-enabled="1"{% endif %} data-branch="{{ branch.id | escape }}">
+  <div class="container acct">
+    <aside class="acct__side">
+      {% render 'account-nav', current: 'rewards', routes: routes %}
+    </aside>
+    <div class="acct__main">
+      <h1 class="page-title" id="rewards-title" data-mh-when-signed hidden>{{ loyalty.name | default: 'Loyalty' | escape }}</h1>
+      <div data-mh-rewards-body>
+        {% if loyalty.enabled %}
+        <p class="muted" data-mh-rewards-gate>Sign in to see your rewards.</p>
+        <button type="button" class="btn btn--primary" data-mh-rewards-gate data-open-sign-in>Sign in</button>
+        {% else %}
+        <p>Rewards are not switched on for this restaurant yet.</p>
+        <a class="btn btn--primary" href="{{ routes.menu | default: '/menu' }}">See the menu</a>
+        {% endif %}
+      </div>
     </div>
   </div>
 </section>

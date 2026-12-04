@@ -42,12 +42,13 @@
       <a class="icon-btn icon-btn--on-dark" href="{{ routes.search | default: '/search' }}" aria-label="Search the menu"{% if request.page_type == 'search' %} aria-current="page"{% endif %}>{% render 'icon', name: 'search' %}</a>
       {% endif %}
       <div class="account-menu" data-account-menu>
-        <a class="icon-btn icon-btn--on-dark account-link" href="{{ routes.account | default: '/account' }}" data-account-link{% if request.page_type contains 'customers' %} aria-current="page"{% endif %}>{% render 'icon', name: 'user' %}<span class="account-link__label hide-sm" data-account-label>Sign in</span><span class="visually-hidden" data-account-sr>Account</span></a>
+        <button type="button" class="icon-btn icon-btn--on-dark account-link" data-account-link aria-haspopup="dialog" aria-expanded="false"{% if request.page_type contains 'customers' %} aria-current="page"{% endif %}>{% render 'icon', name: 'user' %}<span class="account-link__label" data-account-label>Sign in</span><span class="visually-hidden" data-account-sr>Account</span></button>
         <div class="account-menu__panel" data-account-panel hidden>
-          <a href="{{ routes.account | default: '/account' }}">My account</a>
-          <a href="{{ routes.account_orders | default: '/account/orders' }}">My orders</a>
-          {% if loyalty.enabled %}<a href="/account/rewards" data-mh-when-signed hidden>Rewards</a>{% endif %}
-          <button type="button" data-mh-sign-out>Sign out</button>
+          <a href="{{ routes.account | default: '/account' }}">{% render 'icon', name: 'user', icon_size: 18 %}<span>My Profile</span></a>
+          <a href="{{ routes.account_orders | default: '/account/orders' }}">{% render 'icon', name: 'receipt', icon_size: 18 %}<span>My Orders</span></a>
+          <a href="{{ routes.account | default: '/account' }}#addresses">{% render 'icon', name: 'pin', icon_size: 18 %}<span>My Addresses</span></a>
+          {% if loyalty.enabled %}<a href="/account/rewards">{% render 'icon', name: 'bag', icon_size: 18 %}<span>Loyalty</span></a>{% endif %}
+          <button type="button" data-mh-sign-out>{% render 'icon', name: 'external', icon_size: 18 %}<span>Sign Out</span></button>
         </div>
       </div>
       {% if s.show_cart != false %}
@@ -73,13 +74,36 @@
       {% if section.settings.show_location %}<li><a href="{{ routes.locations | default: '/locations' }}" data-open-location>Delivery or takeaway</a></li>{% endif %}
       {% if s.show_search != false %}<li><a href="{{ routes.search | default: '/search' }}">Search</a></li>{% endif %}
       <li><a href="{{ routes.cart | default: '/cart' }}">Cart <span class="nav-dialog__count" data-cart-count>0</span></a></li>
-      <li><a href="{{ routes.account_orders | default: '/account/orders' }}">My orders</a></li>
-      <li><a href="{{ routes.account | default: '/account' }}" data-account-link>My account</a></li>
+      <li data-mh-when-signed hidden><a href="{{ routes.account | default: '/account' }}">My Profile</a></li>
+      <li data-mh-when-signed hidden><a href="{{ routes.account_orders | default: '/account/orders' }}">My Orders</a></li>
+      <li data-mh-when-signed hidden><a href="{{ routes.account | default: '/account' }}#addresses">My Addresses</a></li>
+      <li data-mh-when-out><button type="button" data-open-sign-in>Sign in</button></li>
     </ul>
   </nav>
   {% if restaurant.phone and restaurant.phone != '' %}
   <p class="nav-dialog__contact">{% render 'icon', name: 'phone', icon_size: 18 %}<a href="tel:{{ restaurant.phone | remove: ' ' | remove: '-' | escape }}">{{ restaurant.phone | escape }}</a></p>
   {% endif %}
+</dialog>
+
+<dialog class="sheet sheet--center sign-in-dialog" id="sign-in-dialog" aria-labelledby="sign-in-title" data-sign-in-dialog>
+  <div class="sheet__head sheet__head--plain">
+    <h2 class="sheet__title" id="sign-in-title">Sign in</h2>
+    <button type="button" class="icon-btn" data-close-dialog aria-label="Close">{% render 'icon', name: 'close', icon_size: 20 %}</button>
+  </div>
+  <form class="sign-in-dialog__form" data-sign-in-form>
+    <p class="muted">Use the name you want on your orders. We'll email you a code to confirm it's you.</p>
+    <label class="field"><span class="field__label">Name</span><input class="input" name="name" autocomplete="name" maxlength="200" required></label>
+    <label class="field"><span class="field__label">Email</span><input class="input" name="email" type="email" autocomplete="email" required></label>
+    <p class="form-error" data-sign-in-error role="alert"></p>
+    <button class="btn btn--primary btn--block" type="submit">Continue</button>
+  </form>
+  <form class="sign-in-dialog__form" data-sign-in-code hidden>
+    <p class="muted">Enter the 6-digit code sent to <strong data-sign-in-email></strong>.</p>
+    <label class="field"><span class="field__label">Code</span><input class="input" name="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
+    <p class="form-error" data-sign-in-code-error role="alert"></p>
+    <button class="btn btn--primary btn--block" type="submit">Sign in</button>
+    <button class="btn btn--ghost btn--block" type="button" data-sign-in-back>Use a different email</button>
+  </form>
 </dialog>
 <!--mh:header-end-->
 

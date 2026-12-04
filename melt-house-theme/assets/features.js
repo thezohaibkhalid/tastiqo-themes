@@ -11,14 +11,19 @@
     var el = document.getElementById("site-data");
     try { return el ? JSON.parse(el.textContent || "{}") : {}; } catch (e) { return {}; }
   }
-  function token() {
+  function sessionKey() {
     var data = site();
-    var key = "rs:" + ((data.restaurant && data.restaurant.id) || location.host) + ":session";
+    return "rs:" + ((data.restaurant && data.restaurant.id) || location.host) + ":session";
+  }
+  function session() {
     try {
-      var raw = sessionStorage.getItem(key);
-      var ses = raw ? JSON.parse(raw) : null;
-      return ses && ses.access_token ? ses.access_token : "";
-    } catch (e) { return ""; }
+      var raw = sessionStorage.getItem(sessionKey());
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+  }
+  function token() {
+    var ses = session();
+    return ses && ses.access_token ? ses.access_token : "";
   }
   function authHeaders() {
     var t = token();
@@ -43,7 +48,16 @@
   }
 
   function showSignedIn() {
-    $$("[data-mh-when-signed]").forEach(function (el) { el.hidden = !token(); });
+    var signed = !!token();
+    $$("[data-mh-when-signed]").forEach(function (el) { el.hidden = !signed; });
+    $$("[data-mh-when-out]").forEach(function (el) { el.hidden = signed; });
+    var ses = session();
+    var name = ses && ses.customer && (ses.customer.full_name || ses.customer.name);
+    $$("[data-account-label]").forEach(function (el) { el.textContent = signed && name ? name : "Sign in"; });
+    $$("[data-account-link]").forEach(function (el) {
+      el.classList.toggle("is-in", signed);
+      el.setAttribute("aria-expanded", "false");
+    });
   }
 
   function book() {
@@ -136,45 +150,174 @@
     });
   }
 
+  function storeKey(name) {
+    var data = site();
+    return "rs:" + ((data.restaurant && data.restaurant.id) || location.host) + ":" + name;
+  }
+  function readStore(name) {
+    try { return JSON.parse(localStorage.getItem(storeKey(name)) || "null"); } catch (e) { return null; }
+  }
+  function usePoints() {
+    try { return sessionStorage.getItem("mh:use-points") === "1"; } catch (e) { return false; }
+  }
+  function money(n) {
+    var cur = (site().localization && site().localization.currency) || "PKR";
+    var value = Number(n);
+    if (!isFinite(value)) return "";
+    try { return new Intl.NumberFormat(undefined, { style: "currency", currency: cur }).format(value); }
+    catch (err) { return cur + " " + value.toFixed(2); }
+  }
+  function installOrderPricing() {
+    if (window.__mhPricing) return;
+    window.__mhPricing = true;
+    var orig = window.fetch;
+    window.fetch = function (url, opts) {
+      var path = typeof url === "string" ? url : (url && url.url) || "";
+      if (usePoints() && opts && String(opts.method || "GET").toUpperCase() === "POST" && path.indexOf("/api/storefront/orders") >= 0 && typeof opts.body === "string") {
+        try {
+          var body = JSON.parse(opts.body);
+          body.pricing = Object.assign({}, body.pricing || {}, { loyalty_redeem: { max: true } });
+          opts = Object.assign({}, opts, { body: JSON.stringify(body) });
+        } catch (e) {}
+      }
+      return orig.call(this, url, opts);
+    };
+  }
+
   function rewards() {
     var root = $("[data-mh-rewards]");
     if (!root || root.getAttribute("data-enabled") !== "1") return;
     var body = $("[data-mh-rewards-body]", root);
-    var t = token();
-    if (!t) return;
-    var headers = authHeaders();
-    Promise.all([
-      fetch("/api/storefront/rewards/me", { headers: headers, credentials: "same-origin" }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); }),
-      fetch("/api/storefront/rewards/catalog", { credentials: "same-origin" }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
-    ]).then(function (pair) {
-      var me = pair[0].ok ? pair[0].body : null;
-      var cat = pair[1].ok ? pair[1].body : null;
-      var balance = me && me.balance && (me.balance.display || me.balance.points);
-      var items = (cat && (cat.items || cat.catalog)) || [];
-      var shop = items.map(function (it) {
-        var img = it.image_url ? "<img src=\"" + esc(it.image_url) + "\" alt=\"\">" : "";
-        return "<article>" + img + "<div><strong>" + esc(it.name) + "</strong><span>" + esc(it.reward_price) + " points</span><button type=\"button\" class=\"btn btn--primary btn--sm\" data-redeem=\"" + esc(it.id) + "\">Get this</button></div></article>";
-      }).join("");
-      body.innerHTML = "<p class=\"lead\">" + (balance ? "You have " + esc(balance) : "You are signed in") + "</p>" +
-        (shop ? "<h2>Rewards shop</h2><div class=\"reward-shop\">" + shop + "</div>" : "<p class=\"muted\">No dishes are in the rewards shop yet.</p>") +
-        "<p class=\"muted\" data-mh-reward-note></p>";
-      body.addEventListener("click", function (e) {
-        var btn = e.target.closest && e.target.closest("[data-redeem]");
-        if (!btn) return;
-        btn.disabled = true;
-        fetch("/api/storefront/rewards/redeem", {
-          method: "POST",
-          headers: authHeaders(),
-          credentials: "same-origin",
-          body: JSON.stringify({ product_id: btn.getAttribute("data-redeem"), quantity: 1, branch_id: root.getAttribute("data-branch") || undefined })
-        }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
-          .then(function (res) {
-            var note = $("[data-mh-reward-note]", body);
-            note.textContent = res.ok ? "Added. Your new balance is ready on this page when you refresh." : ((res.body && (res.body.error || res.body.message)) || "That dish could not be taken.");
+    if (!token()) return;
+    function load() {
+      Promise.all([
+        fetch("/api/storefront/rewards/me", { headers: authHeaders(), credentials: "same-origin" }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); }),
+        fetch("/api/storefront/rewards/catalog", { credentials: "same-origin" }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
+      ]).then(function (pair) {
+        var me = pair[0].ok ? pair[0].body : null;
+        var cat = pair[1].ok ? pair[1].body : null;
+        if (!me || !me.member) {
+          body.innerHTML = "<p>Join rewards to collect points on orders and spend them here.</p><button type=\"button\" class=\"btn btn--primary\" data-mh-join>Join rewards</button><p class=\"form-error\" data-mh-reward-note></p>";
+          return;
+        }
+        var available = me.balance && me.balance.available;
+        var balance = me.balance && (me.balance.display || me.balance.points || available);
+        var items = (cat && cat.reward_shop && (cat.items || cat.catalog)) || [];
+        var shop = items.map(function (it) {
+          var img = it.image_url ? "<img src=\"" + esc(it.image_url) + "\" alt=\"\">" : "";
+          var short = Number(available) < Number(it.reward_price);
+          return "<article class=\"reward-card\">" + img + "<div><strong>" + esc(it.name) + "</strong><span>" + esc(it.reward_price) + " points</span><button type=\"button\" class=\"btn btn--primary btn--sm\" data-redeem=\"" + esc(it.id) + "\" data-cost=\"" + esc(it.reward_price) + "\"" + (short ? " disabled" : "") + ">" + (short ? "Need more points" : "Buy with points") + "</button></div></article>";
+        }).join("");
+        body.innerHTML = "<p class=\"lead\">You have " + esc(balance || 0) + "</p><p class=\"muted\">Buy a dish with points, or use points as money off at checkout.</p>" +
+          (shop ? "<h2>Rewards</h2><div class=\"reward-shop\">" + shop + "</div>" : "<p class=\"muted\">No dishes are in the rewards shop yet. You can still use points at checkout.</p>") +
+          "<p class=\"muted\" data-mh-reward-note></p>";
+      }).catch(function () {});
+    }
+    body.addEventListener("click", function (e) {
+      var join = e.target.closest && e.target.closest("[data-mh-join]");
+      if (join) {
+        join.disabled = true;
+        fetch("/api/storefront/rewards/join", { method: "POST", headers: authHeaders(), credentials: "same-origin", body: "{}" })
+          .then(function () { load(); }).catch(function () { join.disabled = false; });
+        return;
+      }
+      var btn = e.target.closest && e.target.closest("[data-redeem]");
+      if (!btn || btn.disabled) return;
+      btn.disabled = true;
+      var headers = authHeaders();
+      headers["Idempotency-Key"] = "reward-" + btn.getAttribute("data-redeem") + "-" + Date.now();
+      fetch("/api/storefront/rewards/redeem", {
+        method: "POST",
+        headers: headers,
+        credentials: "same-origin",
+        body: JSON.stringify({ product_id: btn.getAttribute("data-redeem"), quantity: 1, branch_id: root.getAttribute("data-branch") || undefined })
+      }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
+        .then(function (res) {
+          var note = $("[data-mh-reward-note]", body);
+          if (!res.ok) {
+            note.textContent = (res.body && (res.body.message || res.body.error)) || "That dish could not be taken.";
             btn.disabled = false;
-          });
-      });
-    }).catch(function () {});
+            return;
+          }
+          note.textContent = "Taken. " + (res.body && res.body.balance != null ? res.body.balance + " points left. Show this at the restaurant." : "");
+          load();
+        }).catch(function () { btn.disabled = false; });
+    });
+    load();
+  }
+
+  function checkoutPoints() {
+    var page = $("[data-checkout]");
+    if (!page || !token()) return;
+    installOrderPricing();
+    var me = null;
+    var quoted = null;
+    function paintTotal() {
+      if (!usePoints() || !quoted) return;
+      var due = typeof quoted.amount_due === "number" ? quoted.amount_due : quoted.total;
+      var btn = $("[data-place-order]", page);
+      var spans = btn ? btn.querySelectorAll("span") : [];
+      if (spans.length > 1 && isFinite(due)) spans[spans.length - 1].textContent = money(due);
+      var note = $("[data-mh-points-note]", page);
+      if (!note) return;
+      var used = (quoted.adjustments || []).filter(function (a) { return a.stage === "loyalty"; })[0];
+      var rej = (quoted.rejected || []).filter(function (a) { return a.what === "loyalty"; })[0];
+      note.textContent = used ? "Points take " + money(Math.abs(used.amount)) + " off this order." : (rej && rej.message) || "";
+    }
+    function quote() {
+      var cart = readStore("cart");
+      var sel = readStore("selection") || {};
+      var branch = (cart && cart.branch_id) || sel.branch_id || (site().branch && site().branch.id);
+      if (!cart || !cart.lines || !cart.lines.length || !branch) return;
+      var body = {
+        branch_id: branch,
+        order_type: sel.order_type || "pickup",
+        items: cart.lines.map(function (line) {
+          return { product_id: line.product_id, quantity: line.quantity, modifier_ids: line.modifier_ids || [] };
+        })
+      };
+      if (sel.order_type === "delivery" && sel.delivery_area_id) body.delivery_area_id = sel.delivery_area_id;
+      if (usePoints()) body.pricing = { loyalty_redeem: { max: true } };
+      fetch("/api/storefront/checkout/quote", { method: "POST", headers: authHeaders(), credentials: "same-origin", body: JSON.stringify(body) })
+        .then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
+        .then(function (res) { if (res.ok) { quoted = res.body; paintTotal(); } })
+        .catch(function () {});
+    }
+    function mount() {
+      var review = $("[data-step-body='review']", page);
+      if (!review || $("[data-mh-points]", review) || !me) return;
+      var box = document.createElement("div");
+      box.className = "card points-box";
+      box.setAttribute("data-mh-points", "");
+      if (!me.member) {
+        box.innerHTML = "<p>Join rewards to earn points on this order and spend them next time.</p><button type=\"button\" class=\"btn btn--primary btn--sm\" data-mh-join>Join rewards</button>";
+      } else if (!(me.balance && me.balance.available > 0)) {
+        box.innerHTML = "<p>You have " + esc(me.balance && (me.balance.display || "0")) + ". This order still earns points.</p>";
+      } else {
+        box.innerHTML = "<label class=\"check\"><input type=\"checkbox\" data-mh-use-points" + (usePoints() ? " checked" : "") + "> Use my points (" + esc(me.balance.display || me.balance.available) + ")</label><p class=\"muted\" data-mh-points-note></p>";
+      }
+      review.insertBefore(box, review.firstChild);
+      paintTotal();
+    }
+    page.addEventListener("change", function (e) {
+      if (!e.target.matches || !e.target.matches("[data-mh-use-points]")) return;
+      try { sessionStorage.setItem("mh:use-points", e.target.checked ? "1" : "0"); } catch (err) {}
+      quote();
+    });
+    page.addEventListener("click", function (e) {
+      var join = e.target.closest && e.target.closest("[data-mh-join]");
+      if (!join) return;
+      join.disabled = true;
+      fetch("/api/storefront/rewards/join", { method: "POST", headers: authHeaders(), credentials: "same-origin", body: "{}" })
+        .then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
+        .then(function (res) { if (res.ok) { me = res.body; var old = $("[data-mh-points]", page); if (old) old.remove(); mount(); } else join.disabled = false; })
+        .catch(function () { join.disabled = false; });
+    });
+    fetch("/api/storefront/rewards/me", { headers: authHeaders(), credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (body) { me = body; mount(); if (usePoints()) quote(); })
+      .catch(function () {});
+    new MutationObserver(function () { mount(); paintTotal(); }).observe(page, { childList: true, subtree: true });
   }
 
   function bookingsMine() {
@@ -212,36 +355,148 @@
     });
   }
 
-  function accountMenu() {
-    var menu = document.querySelector("[data-account-menu]");
-    if (!menu) return;
-    var link = menu.querySelector("[data-account-link]");
-    var panel = menu.querySelector("[data-account-panel]");
-    if (link && panel) {
-      link.addEventListener("click", function (e) {
-        if (!token()) return;
-        e.preventDefault();
-        panel.hidden = !panel.hidden;
-      });
-      document.addEventListener("click", function (e) {
-        if (!menu.contains(e.target)) panel.hidden = true;
-      });
+  function saveSession(body) {
+    var ses = {
+      access_token: body.access_token,
+      refresh_token: body.refresh_token,
+      customer: body.customer || null,
+      obtained_at: Date.now()
+    };
+    sessionStorage.setItem(sessionKey(), JSON.stringify(ses));
+    return ses;
+  }
+
+  function signInDialog() {
+    var dlg = document.querySelector("[data-sign-in-dialog]");
+    if (!dlg) return;
+    var form = dlg.querySelector("[data-sign-in-form]");
+    var codeForm = dlg.querySelector("[data-sign-in-code]");
+    var emailHeld = "";
+    var nameHeld = "";
+    function open() {
+      if (typeof dlg.showModal === "function" && !dlg.open) dlg.showModal();
+      form.hidden = false;
+      codeForm.hidden = true;
     }
-    var out = menu.querySelector("[data-mh-sign-out]");
-    if (out) out.addEventListener("click", function () {
-      var t = token();
-      fetch("/api/storefront/customer/auth/logout", { method: "POST", headers: t ? { Authorization: "Bearer " + t } : {}, credentials: "same-origin" })
-        .finally(function () {
-          try {
-            var data = site();
-            sessionStorage.removeItem("rs:" + ((data.restaurant && data.restaurant.id) || location.host) + ":session");
-          } catch (err) {}
-          location.href = "/";
-        });
+    function close() { if (dlg.open) dlg.close(); }
+    $$("[data-open-sign-in], [data-account-link]").forEach(function (el) {
+      el.addEventListener("click", function (e) {
+        if (token()) return;
+        e.preventDefault();
+        open();
+      });
+    });
+    dlg.querySelectorAll("[data-close-dialog]").forEach(function (btn) {
+      btn.addEventListener("click", close);
+    });
+    var back = dlg.querySelector("[data-sign-in-back]");
+    if (back) back.addEventListener("click", function () { codeForm.hidden = true; form.hidden = false; });
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var err = dlg.querySelector("[data-sign-in-error]");
+      err.textContent = "";
+      nameHeld = form.elements.name.value.trim();
+      emailHeld = form.elements.email.value.trim();
+      if (!nameHeld || !emailHeld) { err.textContent = "Enter your name and email."; return; }
+      var btn = form.querySelector("button[type=submit]");
+      btn.disabled = true;
+      fetch("/api/storefront/customer/auth/initiate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ email: emailHeld, full_name: nameHeld })
+      }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
+        .then(function (res) {
+          btn.disabled = false;
+          if (!res.ok) { err.textContent = (res.body && res.body.error) || "We could not send the code."; return; }
+          dlg.querySelector("[data-sign-in-email]").textContent = emailHeld;
+          form.hidden = true;
+          codeForm.hidden = false;
+          codeForm.elements.otp.focus();
+        }).catch(function () { btn.disabled = false; err.textContent = "We could not send the code."; });
+    });
+    codeForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var err = dlg.querySelector("[data-sign-in-code-error]");
+      err.textContent = "";
+      var otp = codeForm.elements.otp.value.trim();
+      if (!/^\d{6}$/.test(otp)) { err.textContent = "Enter the 6-digit code."; return; }
+      var btn = codeForm.querySelector("button[type=submit]");
+      btn.disabled = true;
+      fetch("/api/storefront/customer/auth/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ email: emailHeld, otp: otp })
+      }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
+        .then(function (res) {
+          btn.disabled = false;
+          if (!res.ok || !res.body || !res.body.access_token) {
+            err.textContent = (res.body && res.body.error) || "That code is wrong or has expired.";
+            return;
+          }
+          if (res.body.customer && nameHeld && !res.body.customer.full_name) res.body.customer.full_name = nameHeld;
+          saveSession(res.body);
+          close();
+          showSignedIn();
+          location.reload();
+        }).catch(function () { btn.disabled = false; err.textContent = "We could not verify the code."; });
     });
   }
 
-  function start() { showSignedIn(); afterSignIn(); book(); rewards(); bookingsMine(); gifts(); accountMenu(); }
+  function markAddresses() {
+    if (location.hash !== "#addresses") return;
+    var root = document.querySelector("[data-account-root]");
+    if (!root) return;
+    var tries = 0;
+    var timer = setInterval(function () {
+      var cards = root.querySelectorAll(".card");
+      tries += 1;
+      if (cards.length > 1) {
+        cards[1].id = "addresses";
+        cards[1].scrollIntoView({ block: "start" });
+        clearInterval(timer);
+      }
+      if (tries > 20) clearInterval(timer);
+    }, 200);
+  }
+
+  function accountMenu() {
+    $$("[data-account-menu]").forEach(function (menu) {
+      var link = menu.querySelector("[data-account-link]");
+      var panel = menu.querySelector("[data-account-panel]");
+      if (link && panel) {
+        link.addEventListener("click", function (e) {
+          if (!token()) return;
+          e.preventDefault();
+          var open = panel.hidden;
+          panel.hidden = !open;
+          link.setAttribute("aria-expanded", open ? "true" : "false");
+          link.setAttribute("aria-haspopup", "menu");
+        });
+        document.addEventListener("click", function (e) {
+          if (!menu.contains(e.target)) { panel.hidden = true; link.setAttribute("aria-expanded", "false"); }
+        });
+      }
+      var out = menu.querySelector("[data-mh-sign-out]");
+      if (out) out.addEventListener("click", signOut);
+    });
+    $$("[data-sign-out]").forEach(function (btn) {
+      if (btn.closest("[data-account-menu]")) return;
+      btn.addEventListener("click", signOut);
+    });
+  }
+
+  function signOut() {
+    var t = token();
+    fetch("/api/storefront/customer/auth/logout", { method: "POST", headers: t ? { Authorization: "Bearer " + t } : {}, credentials: "same-origin" })
+      .finally(function () {
+        try { sessionStorage.removeItem(sessionKey()); } catch (err) {}
+        location.href = "/";
+      });
+  }
+
+  function start() { showSignedIn(); afterSignIn(); book(); rewards(); checkoutPoints(); bookingsMine(); gifts(); signInDialog(); accountMenu(); markAddresses(); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();

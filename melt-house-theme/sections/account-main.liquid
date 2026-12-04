@@ -1,16 +1,14 @@
 <div class="section account-page" data-section-id="{{ section.id | escape }}" data-section-type="{{ section.type | escape }}" data-account-page>
-  <div class="container">
-    <h1 class="page-title" tabindex="-1">{{ section.settings.heading | default: 'My account' | escape }}</h1>
-    <noscript><p class="notice">Your account needs JavaScript. Please turn it on to continue.</p></noscript>
-    {% render 'account-nav', current: 'account', routes: routes %}
-    {% if bookings.enabled or bookings.any_branch %}
-    <div class="card" data-mh-mybookings hidden>
-      <h2 class="card__title">My table bookings</h2>
-      <ul data-mh-mybookings-list></ul>
-    </div>
-    {% endif %}
-    <div class="account-grid" data-account-root>
-      <p class="muted" role="status">Loading your account…</p>
+  <div class="container acct">
+    <aside class="acct__side">
+      {% render 'account-nav', current: 'account', routes: routes %}
+    </aside>
+    <div class="acct__main">
+      <h1 class="page-title" tabindex="-1">{{ section.settings.heading | default: 'My Profile' | escape }}</h1>
+      <noscript><p class="notice">Your account needs JavaScript. Please turn it on to continue.</p></noscript>
+      <div class="account-grid" data-account-root>
+        <p class="muted" role="status">Loading your account…</p>
+      </div>
     </div>
   </div>
 </div>
@@ -19,7 +17,7 @@
 {
   "name": "Account",
   "settings": [
-    { "type": "text", "id": "heading", "label": "Heading", "default": "My account" }
+    { "type": "text", "id": "heading", "label": "Heading", "default": "My Profile" }
   ]
 }
 {% endschema %}
