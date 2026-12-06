@@ -15,10 +15,20 @@
     var data = site();
     return "rs:" + ((data.restaurant && data.restaurant.id) || location.host) + ":session";
   }
+  var keepFor = 30 * 24 * 60 * 60 * 1000;
   function session() {
     try {
-      var raw = sessionStorage.getItem(sessionKey());
-      return raw ? JSON.parse(raw) : null;
+      var raw = localStorage.getItem(sessionKey()) || sessionStorage.getItem(sessionKey());
+      if (!raw) return null;
+      var ses = JSON.parse(raw);
+      if (ses && ses.obtained_at && Date.now() - ses.obtained_at > keepFor) {
+        localStorage.removeItem(sessionKey());
+        sessionStorage.removeItem(sessionKey());
+        return null;
+      }
+      localStorage.setItem(sessionKey(), raw);
+      sessionStorage.removeItem(sessionKey());
+      return ses;
     } catch (e) { return null; }
   }
   function token() {
@@ -362,7 +372,7 @@
       customer: body.customer || null,
       obtained_at: Date.now()
     };
-    sessionStorage.setItem(sessionKey(), JSON.stringify(ses));
+    localStorage.setItem(sessionKey(), JSON.stringify(ses));
     return ses;
   }
 
@@ -491,7 +501,7 @@
     var t = token();
     fetch("/api/storefront/customer/auth/logout", { method: "POST", headers: t ? { Authorization: "Bearer " + t } : {}, credentials: "same-origin" })
       .finally(function () {
-        try { sessionStorage.removeItem(sessionKey()); } catch (err) {}
+        try { localStorage.removeItem(sessionKey()); sessionStorage.removeItem(sessionKey()); } catch (err) {}
         location.href = "/";
       });
   }
