@@ -14,10 +14,12 @@
         <span style="color:var(--color-muted);font-size:0.9rem;">{{ collection.items.size }} items</span>
       </div>
 
-      {% if collection.image != blank %}
-        <div style="border-radius:16px;overflow:hidden;margin-bottom:40px;max-height:300px;">
-          <img src="{{ collection.image }}" alt="{{ collection.title }}" style="width:100%;height:100%;object-fit:cover;" loading="lazy">
-        </div>
+      {% if collection.banner and collection.banner.desktop_image and collection.banner.desktop_image != '' %}
+        {% render 'category-banner', category: collection %}
+      {% elsif collection.image != blank %}
+        <figure class="tq-cat-banner">
+          <img src="{{ collection.image }}" alt="{{ collection.title }}" loading="lazy" decoding="async">
+        </figure>
       {% endif %}
 
       <div class="cb-grid" style="--cb-cols: {{ cols }};">

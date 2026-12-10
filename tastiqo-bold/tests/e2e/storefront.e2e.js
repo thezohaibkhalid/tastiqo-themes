@@ -173,13 +173,13 @@ async function signInCustomer(page, email) {
       assert.deepStrictEqual(page.errors, []);
       await ctx.close();
     }
-    // Phone: the phone image is used (art direction).
+    // Phone: the same desktop 3:1 image is used.
     const { ctx, page } = await newPage(browser);
     await page.addInitScript(() => { localStorage.setItem('tb_branch_chosen', 'true'); });
     await page.goto(SF + '/menu', { waitUntil: 'networkidle' });
     const img = page.locator('#menu-' + karahi.slug + ' .tb-cb img');
     await img.scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
-    assert.match(await img.evaluate((i) => i.currentSrc), /karahi-phone\.svg/);
+    assert.match(await img.evaluate((i) => i.currentSrc), /karahi-wide\.svg/);
     await ctx.close();
     // Public API carries it.
     const keyless = await sf('/api/storefront/context');

@@ -14,10 +14,11 @@
 
     {% for cat in menu_categories %}
       <div style="margin-bottom: 64px;" id="cat-{{ cat.handle }}">
-        <div style="display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 2px solid var(--color-border);">
+        <div style="display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 16px; padding-bottom: 16px; border-bottom: 2px solid var(--color-border);">
           <h2 style="margin: 0;">{{ cat.title }}</h2>
           <span style="color: var(--color-muted); font-size: 0.9rem;">{{ cat.items.size }} items</span>
         </div>
+        {% render 'category-banner', category: cat %}
 
         <div class="cb-grid" style="--cb-cols: {{ cols }};">
           {% for item in cat.items %}

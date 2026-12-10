@@ -1,0 +1,7 @@
+{%- comment -%} Category banner: single 3:1 desktop image shown full-width and uncropped on both desktop and mobile. {%- endcomment -%}
+{%- assign cb = category.banner -%}
+{%- if cb and cb.desktop_image and cb.desktop_image != '' -%}
+<figure class="tq-cat-banner">
+  <img src="{{ cb.desktop_image | image_width: 1600 | escape }}" srcset="{{ cb.desktop_image | image_srcset: '960,1600,2400' | default: cb.desktop_image | escape }}" sizes="(min-width: 1280px) 1240px, calc(100vw - 32px)" alt="{{ category.title | escape }}" width="2400" height="800" loading="lazy" decoding="async">
+</figure>
+{%- endif -%}

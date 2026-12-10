@@ -13,6 +13,7 @@
               <p style="color: var(--color-text-muted); font-size: 0.875rem; margin-top: 0.25rem;">{{ cat.description }}</p>
             {% endif %}
           </div>
+          {% render 'category-banner', category: cat %}
 
           {% if cat.items.size > 0 %}
             <div class="grid-{{ cols }}">

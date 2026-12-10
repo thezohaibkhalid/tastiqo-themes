@@ -847,10 +847,9 @@ html:has(.tb-page--cart, .tb-page--checkout) .tb-floatcart { display: none !impo
 .tb-404__big { font-family: var(--font-heading); font-weight: 900; font-size: clamp(5rem, 18vw, 9rem); line-height: 1; color: var(--c-primary-text); margin: 0; }
 
 /* ── 13. Category banners (snippets/category-banner.liquid) ─────
-   Images only. Exact ratio per screen: 3:1 on computers, 4:3 on phones. */
-.tb-cb { margin: 0 0 12px; overflow: hidden; border-radius: calc(var(--radius) + 4px); aspect-ratio: 4 / 3; background: var(--c-surface-2); }
-.tb-cb img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
-@media (min-width: 768px) { .tb-cb { aspect-ratio: 3 / 1; } }
+   Images only. Exact 3:1 ratio on both desktop and mobile, full image visible. */
+.tb-cb { margin: 0 0 12px; overflow: hidden; border-radius: calc(var(--radius) + 4px); aspect-ratio: 3 / 1; background: var(--c-surface-2); }
+.tb-cb img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center; }
 .tb-menu__cathead--hero { margin-bottom: 14px; }
 .tb-menu__cathead--hero .tq-head__title { margin-bottom: .2rem; }
 
