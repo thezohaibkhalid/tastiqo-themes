@@ -1,0 +1,671 @@
+(function () {
+  "use strict";
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function esc(v) {
+    return String(v == null ? "" : v).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function site() {
+    var el = document.getElementById("site-data");
+    try { return el ? JSON.parse(el.textContent || "{}") : {}; } catch (e) { return {}; }
+  }
+  function sessionKey() {
+    var data = site();
+    return "rs:" + ((data.restaurant && data.restaurant.id) || location.host) + ":session";
+  }
+  var keepFor = 30 * 24 * 60 * 60 * 1000;
+  function session() {
+    try {
+      var raw = localStorage.getItem(sessionKey()) || sessionStorage.getItem(sessionKey());
+      if (!raw) return null;
+      var ses = JSON.parse(raw);
+      if (ses && ses.obtained_at && Date.now() - ses.obtained_at > keepFor) {
+        localStorage.removeItem(sessionKey());
+        sessionStorage.removeItem(sessionKey());
+        return null;
+      }
+      localStorage.setItem(sessionKey(), raw);
+      sessionStorage.removeItem(sessionKey());
+      return ses;
+    } catch (e) { return null; }
+  }
+  function token() {
+    var ses = session();
+    return ses && ses.access_token ? ses.access_token : "";
+  }
+  function authHeaders() {
+    var t = token();
+    return t ? { Authorization: "Bearer " + t, "Content-Type": "application/json" } : { "Content-Type": "application/json" };
+  }
+
+  function signInHref() {
+    try { sessionStorage.setItem("mh:return", location.pathname + location.search); } catch (e) {}
+    return "/account/login";
+  }
+
+  function afterSignIn() {
+    if (!token()) return;
+    var back = "";
+    try { back = sessionStorage.getItem("mh:return") || ""; } catch (e) {}
+    if (!back || back.charAt(0) !== "/" || back.indexOf("//") === 0) return;
+    if (location.pathname + location.search === back) { try { sessionStorage.removeItem("mh:return"); } catch (e) {} return; }
+    if (location.pathname === "/account" || location.pathname.indexOf("/account/login") === 0) {
+      try { sessionStorage.removeItem("mh:return"); } catch (e) {}
+      location.replace(back);
+    }
+  }
+
+  function showSignedIn() {
+    var signed = !!token();
+    $$("[data-mh-when-signed]").forEach(function (el) { el.hidden = !signed; });
+    $$("[data-mh-when-out]").forEach(function (el) { el.hidden = signed; });
+    var ses = session();
+    var name = ses && ses.customer && (ses.customer.full_name || ses.customer.name);
+    $$("[data-account-label]").forEach(function (el) { el.textContent = signed && name ? name : "Sign in"; });
+    $$("[data-account-link]").forEach(function (el) {
+      el.classList.toggle("is-in", signed);
+      el.setAttribute("aria-expanded", "false");
+    });
+  }
+
+  function book() {
+    $$("[data-mh-book]").forEach(function (sec) {
+      var form = $("form", sec);
+      if (!form) return;
+      if (!token()) {
+        form.innerHTML = "<p>Sign in to book a table.</p><a class=\"btn btn--primary\" href=\"" + signInHref() + "\">Sign in</a>";
+        return;
+      }
+      var base = sec.getAttribute("data-api") || "/api/storefront/bookings";
+      var timesEl = $("[data-mh-book-times]", sec);
+      var go = $("[data-mh-book-go]", sec);
+      var datesEl = $("[data-mh-book-dates]", sec);
+      var st = { party: +(form.elements.party.value || 2), date: form.elements.date.value, time: "" };
+      function branchId() { return form.elements.branch ? form.elements.branch.value : ""; }
+      function href() {
+        return (form.getAttribute("action") || "/book") + "?" + ["branch=" + encodeURIComponent(branchId()), "party=" + st.party, "date=" + encodeURIComponent(st.date), st.time ? "time=" + encodeURIComponent(st.time) : ""].filter(Boolean).join("&");
+      }
+      function paintGo() {
+        go.href = href();
+        go.textContent = st.time ? "Book " + st.time + " for " + st.party : "Choose a time";
+        go.setAttribute("aria-disabled", st.time ? "false" : "true");
+      }
+      function load() {
+        st.time = "";
+        paintGo();
+        timesEl.innerHTML = "<p class=\"muted\">Finding tables…</p>";
+        fetch(base + "/availability?branch_id=" + encodeURIComponent(branchId()) + "&date=" + encodeURIComponent(st.date) + "&party_size=" + st.party, { credentials: "same-origin" })
+          .then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
+          .then(function (res) {
+            var slots = res.ok ? (res.body.slots || []).filter(function (s) { return s.available; }) : [];
+            if (!res.ok || !slots.length) {
+              timesEl.innerHTML = "<p class=\"muted\">No tables at that time. <a href=\"" + esc(href()) + "\">Open the booking page</a></p>";
+              return;
+            }
+            timesEl.innerHTML = "<div class=\"book-slots\" role=\"radiogroup\" aria-label=\"Time\">" + slots.slice(0, 16).map(function (s) {
+              return "<button type=\"button\" class=\"book-chip\" role=\"radio\" aria-checked=\"false\" data-time=\"" + esc(s.time) + "\">" + esc(s.time) + "</button>";
+            }).join("") + "</div>";
+          })
+          .catch(function () {
+            timesEl.innerHTML = "<p class=\"muted\"><a href=\"" + esc(href()) + "\">Open the booking page</a></p>";
+          });
+      }
+      if (datesEl) {
+        var today = sec.getAttribute("data-today") || "";
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) today = new Date().toISOString().slice(0, 10);
+        var t0 = Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10));
+        var html = "";
+        for (var i = 0; i < 7; i++) {
+          var dt = new Date(t0 + i * 864e5);
+          var iso = dt.toISOString().slice(0, 10);
+          var label = i === 0 ? "Today" : i === 1 ? "Tomorrow" : dt.toLocaleDateString(undefined, { weekday: "short", timeZone: "UTC" });
+          html += "<button type=\"button\" class=\"book-chip\" role=\"radio\" aria-checked=\"" + (iso === st.date) + "\" data-date=\"" + iso + "\"><span>" + esc(label) + "</span> " + esc(dt.toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone: "UTC" })) + "</button>";
+        }
+        datesEl.innerHTML = html;
+        if (!st.date) st.date = today;
+      }
+      sec.addEventListener("click", function (e) {
+        var p = e.target.closest && e.target.closest("[data-party]");
+        var dt = e.target.closest && e.target.closest("[data-date]");
+        var t = e.target.closest && e.target.closest("[data-time]");
+        if (p) {
+          st.party = +p.getAttribute("data-party");
+          form.elements.party.value = st.party;
+          $$("[data-party]", sec).forEach(function (b) { b.setAttribute("aria-checked", String(b === p)); });
+          load();
+        }
+        if (dt) {
+          st.date = dt.getAttribute("data-date");
+          form.elements.date.value = st.date;
+          $$("[data-date]", sec).forEach(function (b) { b.setAttribute("aria-checked", String(b === dt)); });
+          load();
+        }
+        if (t) {
+          st.time = t.getAttribute("data-time");
+          $$("[data-time]", sec).forEach(function (b) { b.setAttribute("aria-checked", String(b === t)); });
+          paintGo();
+        }
+        if (e.target.closest && e.target.closest("[data-mh-book-go]") && !st.time) e.preventDefault();
+      });
+      form.addEventListener("change", function (e) {
+        if (e.target.name === "date") { st.date = e.target.value; load(); }
+        if (e.target.name === "party") { st.party = +e.target.value; load(); }
+        if (e.target.name === "branch") load();
+      });
+      var submit = $("button[type=submit]", form);
+      if (submit) submit.hidden = true;
+      load();
+    });
+  }
+
+  function storeKey(name) {
+    var data = site();
+    return "rs:" + ((data.restaurant && data.restaurant.id) || location.host) + ":" + name;
+  }
+  function readStore(name) {
+    try { return JSON.parse(localStorage.getItem(storeKey(name)) || "null"); } catch (e) { return null; }
+  }
+  function usePoints() {
+    try { return sessionStorage.getItem("mh:use-points") === "1"; } catch (e) { return false; }
+  }
+  function money(n) {
+    var cur = (site().localization && site().localization.currency) || "PKR";
+    var value = Number(n);
+    if (!isFinite(value)) return "";
+    try { return new Intl.NumberFormat(undefined, { style: "currency", currency: cur }).format(value); }
+    catch (err) { return cur + " " + value.toFixed(2); }
+  }
+  function installOrderPricing() {
+    if (window.__mhPricing) return;
+    window.__mhPricing = true;
+    var orig = window.fetch;
+    window.fetch = function (url, opts) {
+      var path = typeof url === "string" ? url : (url && url.url) || "";
+      if (usePoints() && opts && String(opts.method || "GET").toUpperCase() === "POST" && path.indexOf("/api/storefront/orders") >= 0 && typeof opts.body === "string") {
+        try {
+          var body = JSON.parse(opts.body);
+          body.pricing = Object.assign({}, body.pricing || {}, { loyalty_redeem: { max: true } });
+          opts = Object.assign({}, opts, { body: JSON.stringify(body) });
+        } catch (e) {}
+      }
+      return orig.call(this, url, opts);
+    };
+  }
+
+  function rewards() {
+    var root = $("[data-mh-rewards]");
+    if (!root || root.getAttribute("data-enabled") !== "1") return;
+    var body = $("[data-mh-rewards-body]", root);
+    if (!token()) return;
+    function load() {
+      Promise.all([
+        fetch("/api/storefront/rewards/me", { headers: authHeaders(), credentials: "same-origin" }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); }),
+        fetch("/api/storefront/rewards/catalog", { credentials: "same-origin" }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
+      ]).then(function (pair) {
+        var me = pair[0].ok ? pair[0].body : null;
+        var cat = pair[1].ok ? pair[1].body : null;
+        if (!me || !me.member) {
+          body.innerHTML = "<p>Join rewards to collect points on orders and spend them here.</p><button type=\"button\" class=\"btn btn--primary\" data-mh-join>Join rewards</button><p class=\"form-error\" data-mh-reward-note></p>";
+          return;
+        }
+        var available = me.balance && me.balance.available;
+        var balance = me.balance && (me.balance.display || me.balance.points || available);
+        var items = (cat && cat.reward_shop && (cat.items || cat.catalog)) || [];
+        var shop = items.map(function (it) {
+          var img = it.image_url ? "<img src=\"" + esc(it.image_url) + "\" alt=\"\">" : "";
+          var short = Number(available) < Number(it.reward_price);
+          return "<article class=\"reward-card\">" + img + "<div><strong>" + esc(it.name) + "</strong><span>" + esc(it.reward_price) + " points</span><button type=\"button\" class=\"btn btn--primary btn--sm\" data-redeem=\"" + esc(it.id) + "\" data-cost=\"" + esc(it.reward_price) + "\"" + (short ? " disabled" : "") + ">" + (short ? "Need more points" : "Buy with points") + "</button></div></article>";
+        }).join("");
+        body.innerHTML = "<p class=\"lead\">You have " + esc(balance || 0) + "</p><p class=\"muted\">Buy a dish with points, or use points as money off at checkout.</p>" +
+          (shop ? "<h2>Rewards</h2><div class=\"reward-shop\">" + shop + "</div>" : "<p class=\"muted\">No dishes are in the rewards shop yet. You can still use points at checkout.</p>") +
+          "<p class=\"muted\" data-mh-reward-note></p>";
+      }).catch(function () {});
+    }
+    body.addEventListener("click", function (e) {
+      var join = e.target.closest && e.target.closest("[data-mh-join]");
+      if (join) {
+        join.disabled = true;
+        fetch("/api/storefront/rewards/join", { method: "POST", headers: authHeaders(), credentials: "same-origin", body: "{}" })
+          .then(function () { load(); }).catch(function () { join.disabled = false; });
+        return;
+      }
+      var btn = e.target.closest && e.target.closest("[data-redeem]");
+      if (!btn || btn.disabled) return;
+      btn.disabled = true;
+      var headers = authHeaders();
+      headers["Idempotency-Key"] = "reward-" + btn.getAttribute("data-redeem") + "-" + Date.now();
+      fetch("/api/storefront/rewards/redeem", {
+        method: "POST",
+        headers: headers,
+        credentials: "same-origin",
+        body: JSON.stringify({ product_id: btn.getAttribute("data-redeem"), quantity: 1, branch_id: root.getAttribute("data-branch") || undefined })
+      }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
+        .then(function (res) {
+          var note = $("[data-mh-reward-note]", body);
+          if (!res.ok) {
+            note.textContent = (res.body && (res.body.message || res.body.error)) || "That dish could not be taken.";
+            btn.disabled = false;
+            return;
+          }
+          note.textContent = "Taken. " + (res.body && res.body.balance != null ? res.body.balance + " points left. Show this at the restaurant." : "");
+          load();
+        }).catch(function () { btn.disabled = false; });
+    });
+    load();
+  }
+
+  function checkoutPoints() {
+    var page = $("[data-checkout]");
+    if (!page || !token()) return;
+    installOrderPricing();
+    var me = null;
+    var quoted = null;
+    function paintTotal() {
+      if (!usePoints() || !quoted) return;
+      var due = typeof quoted.amount_due === "number" ? quoted.amount_due : quoted.total;
+      var btn = $("[data-place-order]", page);
+      var spans = btn ? btn.querySelectorAll("span") : [];
+      if (spans.length > 1 && isFinite(due)) spans[spans.length - 1].textContent = money(due);
+      var note = $("[data-mh-points-note]", page);
+      if (!note) return;
+      var used = (quoted.adjustments || []).filter(function (a) { return a.stage === "loyalty"; })[0];
+      var rej = (quoted.rejected || []).filter(function (a) { return a.what === "loyalty"; })[0];
+      note.textContent = used ? "Points take " + money(Math.abs(used.amount)) + " off this order." : (rej && rej.message) || "";
+    }
+    function quote() {
+      var cart = readStore("cart");
+      var sel = readStore("selection") || {};
+      var branch = (cart && cart.branch_id) || sel.branch_id || (site().branch && site().branch.id);
+      if (!cart || !cart.lines || !cart.lines.length || !branch) return;
+      var body = {
+        branch_id: branch,
+        order_type: sel.order_type || "pickup",
+        items: cart.lines.map(function (line) {
+          return { product_id: line.product_id, quantity: line.quantity, modifier_ids: line.modifier_ids || [] };
+        })
+      };
+      if (sel.order_type === "delivery" && sel.delivery_area_id) body.delivery_area_id = sel.delivery_area_id;
+      if (usePoints()) body.pricing = { loyalty_redeem: { max: true } };
+      fetch("/api/storefront/checkout/quote", { method: "POST", headers: authHeaders(), credentials: "same-origin", body: JSON.stringify(body) })
+        .then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
+        .then(function (res) { if (res.ok) { quoted = res.body; paintTotal(); } })
+        .catch(function () {});
+    }
+    function mount() {
+      var review = $("[data-step-body='review']", page);
+      if (!review || $("[data-mh-points]", review) || !me) return;
+      var box = document.createElement("div");
+      box.className = "card points-box";
+      box.setAttribute("data-mh-points", "");
+      if (!me.member) {
+        box.innerHTML = "<p>Join rewards to earn points on this order and spend them next time.</p><button type=\"button\" class=\"btn btn--primary btn--sm\" data-mh-join>Join rewards</button>";
+      } else if (!(me.balance && me.balance.available > 0)) {
+        box.innerHTML = "<p>You have " + esc(me.balance && (me.balance.display || "0")) + ". This order still earns points.</p>";
+      } else {
+        box.innerHTML = "<label class=\"check\"><input type=\"checkbox\" data-mh-use-points" + (usePoints() ? " checked" : "") + "> Use my points (" + esc(me.balance.display || me.balance.available) + ")</label><p class=\"muted\" data-mh-points-note></p>";
+      }
+      review.insertBefore(box, review.firstChild);
+      paintTotal();
+    }
+    page.addEventListener("change", function (e) {
+      if (!e.target.matches || !e.target.matches("[data-mh-use-points]")) return;
+      try { sessionStorage.setItem("mh:use-points", e.target.checked ? "1" : "0"); } catch (err) {}
+      quote();
+    });
+    page.addEventListener("click", function (e) {
+      var join = e.target.closest && e.target.closest("[data-mh-join]");
+      if (!join) return;
+      join.disabled = true;
+      fetch("/api/storefront/rewards/join", { method: "POST", headers: authHeaders(), credentials: "same-origin", body: "{}" })
+        .then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
+        .then(function (res) { if (res.ok) { me = res.body; var old = $("[data-mh-points]", page); if (old) old.remove(); mount(); } else join.disabled = false; })
+        .catch(function () { join.disabled = false; });
+    });
+    fetch("/api/storefront/rewards/me", { headers: authHeaders(), credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (body) { me = body; mount(); if (usePoints()) quote(); })
+      .catch(function () {});
+    new MutationObserver(function () { mount(); paintTotal(); }).observe(page, { childList: true, subtree: true });
+  }
+
+  function bookingsMine() {
+    var box = $("[data-mh-mybookings]");
+    if (!box || !token()) return;
+    fetch("/api/storefront/bookings/mine", { headers: authHeaders(), credentials: "same-origin" })
+      .then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
+      .then(function (res) {
+        if (!res.ok) return;
+        var list = Array.isArray(res.body) ? res.body : ((res.body && (res.body.bookings || res.body.data)) || []);
+        box.hidden = false;
+        $("[data-mh-mybookings-list]", box).innerHTML = list.length ? list.slice(0, 5).map(function (b) {
+          var when = b.starts_at ? new Date(b.starts_at).toLocaleString() : "";
+          return "<li><strong>" + esc(when) + "</strong> · " + esc(b.party_size) + " guests · " + esc(b.status) + (b.manage_url ? " · <a href=\"" + esc(b.manage_url) + "\">Manage</a>" : "") + "</li>";
+        }).join("") : "<li>No bookings yet.</li>";
+      }).catch(function () {});
+  }
+
+  function gifts() {
+    $$("[data-mh-gift]").forEach(function (form) {
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var out = $("[data-mh-gift-out]", form.parentElement);
+        var code = form.elements.code.value.trim();
+        fetch("/api/storefront/gift-cards/balance", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ code: code })
+        }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
+          .then(function (res) {
+            out.textContent = res.ok ? ("Balance " + (res.body.display || res.body.balance || "")) : "We could not find that card.";
+          }).catch(function () { out.textContent = "The balance could not be checked."; });
+      });
+    });
+  }
+
+  function saveSession(body) {
+    var ses = {
+      access_token: body.access_token,
+      refresh_token: body.refresh_token,
+      customer: body.customer || null,
+      obtained_at: Date.now()
+    };
+    localStorage.setItem(sessionKey(), JSON.stringify(ses));
+    return ses;
+  }
+
+  function signInDialog() {
+    var dlg = document.querySelector("[data-sign-in-dialog]");
+    if (!dlg) return;
+    var form = dlg.querySelector("[data-sign-in-form]");
+    var codeForm = dlg.querySelector("[data-sign-in-code]");
+    var emailHeld = "";
+    var nameHeld = "";
+    function open() {
+      if (typeof dlg.showModal === "function" && !dlg.open) dlg.showModal();
+      form.hidden = false;
+      codeForm.hidden = true;
+    }
+    function close() { if (dlg.open) dlg.close(); }
+    $$("[data-open-sign-in], [data-account-link]").forEach(function (el) {
+      el.addEventListener("click", function (e) {
+        if (token()) return;
+        e.preventDefault();
+        open();
+      });
+    });
+    dlg.querySelectorAll("[data-close-dialog]").forEach(function (btn) {
+      btn.addEventListener("click", close);
+    });
+    var back = dlg.querySelector("[data-sign-in-back]");
+    if (back) back.addEventListener("click", function () { codeForm.hidden = true; form.hidden = false; });
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var err = dlg.querySelector("[data-sign-in-error]");
+      err.textContent = "";
+      nameHeld = form.elements.name.value.trim();
+      emailHeld = form.elements.email.value.trim();
+      if (!nameHeld || !emailHeld) { err.textContent = "Enter your name and email."; return; }
+      var btn = form.querySelector("button[type=submit]");
+      btn.disabled = true;
+      fetch("/api/storefront/customer/auth/initiate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ email: emailHeld, full_name: nameHeld })
+      }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
+        .then(function (res) {
+          btn.disabled = false;
+          if (!res.ok) { err.textContent = (res.body && res.body.error) || "We could not send the code."; return; }
+          dlg.querySelector("[data-sign-in-email]").textContent = emailHeld;
+          form.hidden = true;
+          codeForm.hidden = false;
+          codeForm.elements.otp.focus();
+        }).catch(function () { btn.disabled = false; err.textContent = "We could not send the code."; });
+    });
+    codeForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var err = dlg.querySelector("[data-sign-in-code-error]");
+      err.textContent = "";
+      var otp = codeForm.elements.otp.value.trim();
+      if (!/^\d{6}$/.test(otp)) { err.textContent = "Enter the 6-digit code."; return; }
+      var btn = codeForm.querySelector("button[type=submit]");
+      btn.disabled = true;
+      fetch("/api/storefront/customer/auth/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ email: emailHeld, otp: otp })
+      }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
+        .then(function (res) {
+          btn.disabled = false;
+          if (!res.ok || !res.body || !res.body.access_token) {
+            err.textContent = (res.body && res.body.error) || "That code is wrong or has expired.";
+            return;
+          }
+          if (res.body.customer && nameHeld && !res.body.customer.full_name) res.body.customer.full_name = nameHeld;
+          saveSession(res.body);
+          close();
+          showSignedIn();
+          location.reload();
+        }).catch(function () { btn.disabled = false; err.textContent = "We could not verify the code."; });
+    });
+  }
+
+  function markAddresses() {
+    if (location.hash !== "#addresses") return;
+    var root = document.querySelector("[data-account-root]");
+    if (!root) return;
+    var tries = 0;
+    var timer = setInterval(function () {
+      var cards = root.querySelectorAll(".card");
+      tries += 1;
+      if (cards.length > 1) {
+        cards[1].id = "addresses";
+        cards[1].scrollIntoView({ block: "start" });
+        clearInterval(timer);
+      }
+      if (tries > 20) clearInterval(timer);
+    }, 200);
+  }
+
+  function accountMenu() {
+    $$("[data-account-menu]").forEach(function (menu) {
+      var link = menu.querySelector("[data-account-link]");
+      var panel = menu.querySelector("[data-account-panel]");
+      if (link && panel) {
+        link.addEventListener("click", function (e) {
+          if (!token()) return;
+          e.preventDefault();
+          var open = panel.hidden;
+          panel.hidden = !open;
+          link.setAttribute("aria-expanded", open ? "true" : "false");
+          link.setAttribute("aria-haspopup", "menu");
+        });
+        document.addEventListener("click", function (e) {
+          if (!menu.contains(e.target)) { panel.hidden = true; link.setAttribute("aria-expanded", "false"); }
+        });
+      }
+      var out = menu.querySelector("[data-mh-sign-out]");
+      if (out) out.addEventListener("click", signOut);
+    });
+    $$("[data-sign-out]").forEach(function (btn) {
+      if (btn.closest("[data-account-menu]")) return;
+      btn.addEventListener("click", signOut);
+    });
+  }
+
+  function signOut() {
+    var t = token();
+    fetch("/api/storefront/customer/auth/logout", { method: "POST", headers: t ? { Authorization: "Bearer " + t } : {}, credentials: "same-origin" })
+      .finally(function () {
+        try { localStorage.removeItem(sessionKey()); sessionStorage.removeItem(sessionKey()); } catch (err) {}
+        location.href = "/";
+      });
+  }
+
+  function refreshSession() {
+    var ses = session();
+    if (!ses || !ses.refresh_token) return Promise.resolve("");
+    return fetch("/api/storefront/customer/auth/refresh", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ refresh_token: ses.refresh_token })
+    }).then(function (r) {
+      if (!r.ok) return "";
+      return r.json().then(function (d) {
+        if (!d || !d.access_token) return "";
+        saveSession(Object.assign({}, ses, d));
+        return d.access_token;
+      });
+    }).catch(function () { return ""; });
+  }
+
+  function orderTracker() {
+    var root = $("[data-order-root]");
+    if (!root) return;
+    var page = root.closest("[data-order-page]");
+    var orderId = (page && page.dataset.orderId) || decodeURIComponent(location.pathname.split("/").pop() || "");
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId)) return;
+    var trackingUrl = (page && page.dataset.trackingUrl) || "";
+    var liveSource = null;
+    var lastOrder = null;
+
+    function fmtTime(iso) {
+      if (!iso) return "";
+      try { return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; }
+    }
+
+    function computeSteps(o) {
+      var st = String(o.status || "pending").toLowerCase();
+      var ds = String(o.delivery_status || "").toLowerCase();
+      var isDel = o.order_type === "delivery";
+      var stage = 0;
+      if (st === "confirmed") stage = 1;
+      else if (st === "preparing") stage = 2;
+      else if (st === "ready") stage = 3;
+      else if (st === "completed") stage = 4;
+      if (isDel && (ds === "picked_up" || ds === "in_transit" || o.delivery_picked_up_at)) stage = Math.max(stage, 3);
+      if (isDel && (ds === "delivered" || o.delivery_delivered_at)) stage = 4;
+      var titles = {
+        pending: "Waiting for restaurant confirmation",
+        confirmed: "Order confirmed",
+        preparing: "Kitchen is preparing your order",
+        ready: isDel ? (ds === "picked_up" || ds === "in_transit" ? "Rider is on the way" : "Ready for rider pickup") : "Ready for pickup",
+        completed: isDel ? "Order delivered" : "Order picked up",
+        cancelled: "Order cancelled"
+      };
+      var items = [
+        { label: "Order placed", time: fmtTime(o.created_at) },
+        { label: "Confirmed", time: fmtTime(o.confirmed_at) },
+        { label: "Preparing", time: fmtTime(o.preparing_at) },
+        { label: isDel ? "Out for delivery" : "Ready for pickup", time: fmtTime(isDel ? (o.delivery_picked_up_at || o.ready_at) : o.ready_at) },
+        { label: isDel ? "Delivered" : "Completed", time: fmtTime(isDel ? (o.delivery_delivered_at || o.completed_at) : o.completed_at) }
+      ];
+      return { st: st, stage: stage, title: titles[st] || ("Status: " + st), items: items };
+    }
+
+    function renderTracker(o) {
+      if (!o || !o.id) return;
+      lastOrder = o;
+      var detail = $(".order-detail", root);
+      if (!detail) return;
+      var box = $("[data-mh-tracker]", detail);
+      if (!box) {
+        box = document.createElement("section");
+        box.className = "card order-tracker";
+        box.setAttribute("data-mh-tracker", "");
+        detail.insertBefore(box, detail.firstChild);
+      }
+      var info = computeSteps(o);
+      var terminal = info.st === "completed" || info.st === "cancelled";
+      var pillCls = info.st === "completed" ? "live-pill is-done" : (info.st === "cancelled" ? "live-pill is-bad" : "live-pill");
+      var pillText = info.st === "completed" ? "Completed" : (info.st === "cancelled" ? "Cancelled" : "Live updates");
+      var eta = (!terminal && o.estimated_ready_minutes) ? ("Estimated time: ~" + o.estimated_ready_minutes + " mins") : (o.cancel_reason || "");
+
+      var html = "<div class=\"tracker-head\"><div><h2 class=\"tracker-title\">" + esc(info.title) + "</h2>" +
+        (eta ? "<p class=\"tracker-sub\">" + esc(eta) + "</p>" : "") +
+        "</div><span class=\"" + pillCls + "\">" + (!terminal ? "<span class=\"live-dot\" aria-hidden=\"true\"></span>" : "") + esc(pillText) + "</span></div>";
+
+      if (info.st !== "cancelled") {
+        html += "<ol class=\"tracker-steps\">";
+        info.items.forEach(function (step, idx) {
+          var cls = "tracker-step" + (idx < info.stage ? " is-done" : (idx === info.stage ? " is-current" : ""));
+          var mark = idx <= info.stage ? "✓" : String(idx + 1);
+          html += "<li class=\"" + cls + "\"><span class=\"tracker-step__dot\" aria-hidden=\"true\">" + mark + "</span><div><div class=\"tracker-step__label\">" +
+            esc(step.label) + "</div>" + (step.time ? "<div class=\"tracker-step__time\">" + esc(step.time) + "</div>" : "") + "</div></li>";
+        });
+        html += "</ol>";
+      }
+      box.innerHTML = html;
+
+      // Replace the external-tracking-app nag box when no external URL is configured
+      var trackBox = $(".track-box", detail);
+      if (trackBox && !trackingUrl) {
+        if (o.tracking_code && !terminal) {
+          var codeHtml = "<h3 style=\"margin:0 0 6px;font-size:1rem\">Order reference</h3><p style=\"display:flex;flex-wrap:wrap;gap:8px;align-items:center\">" +
+            "<span>Tracking code:</span><span class=\"code-chip\"><span>" + esc(o.tracking_code) + "</span></span></p>";
+          if (trackBox.getAttribute("data-mh-cleaned") !== o.status) {
+            trackBox.setAttribute("data-mh-cleaned", o.status);
+            trackBox.innerHTML = codeHtml;
+          }
+        } else {
+          trackBox.hidden = true;
+        }
+      }
+    }
+
+    function fetchOrder() {
+      var tok = token();
+      if (!tok) return Promise.resolve(null);
+      return fetch("/api/storefront/orders/" + encodeURIComponent(orderId), { headers: { Authorization: "Bearer " + tok }, credentials: "same-origin" })
+        .then(function (r) {
+          if (r.status === 401) {
+            return refreshSession().then(function (fresh) {
+              if (!fresh) return null;
+              return fetch("/api/storefront/orders/" + encodeURIComponent(orderId), { headers: { Authorization: "Bearer " + fresh }, credentials: "same-origin" })
+                .then(function (r2) { return r2.ok ? r2.json() : null; });
+            });
+          }
+          return r.ok ? r.json() : null;
+        })
+        .then(function (body) {
+          var o = body && body.order && body.order.id ? body.order : body;
+          if (o && o.id) renderTracker(o);
+          return o;
+        }).catch(function () { return null; });
+    }
+
+    function startLive(o) {
+      if (!o || o.status === "completed" || o.status === "cancelled" || liveSource || !window.EventSource) return;
+      var tok = token();
+      if (!tok) return;
+      try {
+        liveSource = new EventSource("/api/storefront/orders/" + encodeURIComponent(orderId) + "/stream?token=" + encodeURIComponent(tok));
+        liveSource.onmessage = function () {
+          fetchOrder().then(function (updated) {
+            if (updated && (updated.status === "completed" || updated.status === "cancelled") && liveSource) {
+              liveSource.close();
+              liveSource = null;
+            }
+          });
+        };
+        liveSource.onerror = function () {
+          if (liveSource) { liveSource.close(); liveSource = null; }
+        };
+      } catch (e) {}
+    }
+
+    fetchOrder().then(function (o) { startLive(o); });
+    new MutationObserver(function () {
+      if (lastOrder && $(".order-detail", root) && !$("[data-mh-tracker]", root)) renderTracker(lastOrder);
+    }).observe(root, { childList: true });
+  }
+
+  function start() { showSignedIn(); afterSignIn(); book(); rewards(); checkoutPoints(); bookingsMine(); gifts(); signInDialog(); accountMenu(); markAddresses(); orderTracker(); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+})();

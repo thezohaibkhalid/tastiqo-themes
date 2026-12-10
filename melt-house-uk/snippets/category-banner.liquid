@@ -1,0 +1,11 @@
+{% comment %}
+  The category banner is the picture uploaded for that category, shown at 3:1
+  (2400 × 800). No heading or generated artwork is drawn on it. The optional
+  phone picture is 4:3, which is too tall for this strip, so it is not used here.
+{% endcomment %}
+{% assign cb = category.banner %}
+{% if cb and cb.desktop_image and cb.desktop_image != '' %}
+<figure class="cat-photo">
+  <img src="{{ cb.desktop_image | escape }}" alt="{{ category.title | escape }}" width="2400" height="800" loading="lazy" decoding="async">
+</figure>
+{% endif %}

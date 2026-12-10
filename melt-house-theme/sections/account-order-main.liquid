@@ -15,8 +15,8 @@
   "name": "Order details",
   "settings": [
     { "type": "text", "id": "heading", "label": "Heading", "default": "Order details" },
-    { "type": "header", "content": "Order tracking app" },
-    { "type": "url", "id": "tracking_app_url", "label": "Tracking app URL", "info": "HTTPS only. Live tracking happens in this separate app, never on the website.", "default": "" },
+    { "type": "header", "content": "Order tracking" },
+    { "type": "url", "id": "tracking_app_url", "label": "External tracking app URL (optional)", "info": "HTTPS only. Leave empty to use your website's built-in live order tracker.", "default": "" },
     { "type": "checkbox", "id": "tracking_code_in_path", "label": "Tracking app accepts the tracking code as the last part of the link", "default": false }
   ],
   "presets": [{ "name": "Order details" }]

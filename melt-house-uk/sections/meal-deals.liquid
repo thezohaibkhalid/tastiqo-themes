@@ -1,0 +1,31 @@
+{% comment %}Meal deals from the restaurant's bundles. Choosing one continues on the menu.{% endcomment %}
+{% if bundles.size > 0 %}
+<section class="section" aria-labelledby="deals-{{ section.id }}">
+  <div class="container">
+    <h2 class="section-title" id="deals-{{ section.id }}">{{ section.settings.title | default: 'Meal deals' | escape }}</h2>
+    <ul class="deal-grid" role="list">
+      {% for deal in bundles limit: 8 %}
+      <li>
+        <article>
+          {% if deal.image_url and deal.image_url != '' %}<img src="{{ deal.image_url | escape }}" alt="" width="600" height="450" loading="lazy" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px">{% endif %}
+          <h3>{{ deal.name | escape }}</h3>
+          {% if deal.description and deal.description != '' %}<p class="muted">{{ deal.description | escape }}</p>{% endif %}
+          <p><strong>{{ deal.priceMoney }}</strong>{% if deal.savings > 0 %} <span class="muted">Save {{ deal.savingsMoney | escape }}</span>{% endif %}</p>
+          <a class="btn btn--primary btn--sm" href="{{ routes.menu | default: '/menu' }}">See this deal</a>
+        </article>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+{% endif %}
+
+{% schema %}
+{
+  "name": "Meal deals",
+  "settings": [
+    { "type": "text", "id": "title", "label": "Title", "default": "Meal deals" }
+  ],
+  "presets": [{ "name": "Meal deals", "category": "Promotions" }]
+}
+{% endschema %}

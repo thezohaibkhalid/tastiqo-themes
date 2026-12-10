@@ -1,0 +1,9 @@
+<nav class="account-nav" aria-label="Account">
+  <ul>
+    <li><a class="{% if current == 'account' %}is-active{% endif %}" href="{{ routes.account | default: '/account' }}"{% if current == 'account' %} aria-current="page"{% endif %}>{% render 'icon', name: 'user', icon_size: 18 %}<span>My Profile</span></a></li>
+    <li><a class="{% if current == 'orders' %}is-active{% endif %}" href="{{ routes.account_orders | default: '/account/orders' }}"{% if current == 'orders' %} aria-current="page"{% endif %}>{% render 'icon', name: 'receipt', icon_size: 18 %}<span>My Orders</span></a></li>
+    <li><a href="{{ routes.account | default: '/account' }}#addresses">{% render 'icon', name: 'pin', icon_size: 18 %}<span>My Addresses</span></a></li>
+    {% if loyalty.enabled %}<li><a class="{% if current == 'rewards' %}is-active{% endif %}" href="/account/rewards"{% if current == 'rewards' %} aria-current="page"{% endif %}>{% render 'icon', name: 'bag', icon_size: 18 %}<span>Loyalty</span></a></li>{% endif %}
+    <li><button type="button" data-sign-out data-mh-sign-out>{% render 'icon', name: 'external', icon_size: 18 %}<span>Sign Out</span></button></li>
+  </ul>
+</nav>

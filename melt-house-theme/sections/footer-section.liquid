@@ -44,7 +44,7 @@
 
   <div class="site-footer__legal">
     <div class="container site-footer__legal-inner">
-      <p>{% if s.footer_copyright and s.footer_copyright != '' %}{{ s.footer_copyright | escape }}{% else %}© {{ utils.today | date: '%Y' }} {{ restaurant.name | escape }}. All rights reserved.{% endif %}</p>
+      <p>{% if s.footer_copyright and s.footer_copyright != '' %}{{ s.footer_copyright | escape }}{% else %}© {{ utils.today | slice: 0, 4 }} {{ restaurant.name | escape }}. All rights reserved.{% endif %}</p>
       {% if navigation.legal.size > 0 %}
       <ul class="site-footer__legal-links">{% for link in navigation.legal %}<li><a href="{{ link.url | escape }}">{{ link.title | escape }}</a></li>{% endfor %}</ul>
       {% endif %}

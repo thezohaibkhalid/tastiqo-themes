@@ -1,0 +1,29 @@
+{% comment %}Buy a gift card on the platform page, or check a balance here.{% endcomment %}
+{% if gift_cards.enabled %}
+<section class="section" id="gift-cards" aria-labelledby="gifts-{{ section.id }}">
+  <div class="container gift-card">
+    <div>
+      <h2 class="section-title" id="gifts-{{ section.id }}">{{ section.settings.title | default: 'Gift cards' | escape }}</h2>
+      <p>Give someone a meal at {{ restaurant.name | escape }}.</p>
+      <a class="btn btn--primary" href="{{ gift_cards.url | default: '/gift-cards' | escape }}">Buy a gift card</a>
+    </div>
+    <form data-mh-gift>
+      <label>Check a balance
+        <input type="text" name="code" autocomplete="off" placeholder="Card code" required>
+      </label>
+      <button class="btn btn--primary" type="submit">Check balance</button>
+      <p data-mh-gift-out class="muted" role="status"></p>
+    </form>
+  </div>
+</section>
+{% endif %}
+
+{% schema %}
+{
+  "name": "Gift cards",
+  "settings": [
+    { "type": "text", "id": "title", "label": "Title", "default": "Gift cards" }
+  ],
+  "presets": [{ "name": "Gift cards", "category": "Promotions" }]
+}
+{% endschema %}

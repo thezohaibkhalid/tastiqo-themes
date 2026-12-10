@@ -1,0 +1,44 @@
+{
+  "sections": {
+    "announcement": {
+      "type": "announcement-bar",
+      "settings": {},
+      "blocks": [
+        {
+          "id": "ann-1",
+          "type": "announcement",
+          "settings": {
+            "text": "Evening meal deals are live every day from 6:00 PM to 11:00 PM.",
+            "link": "/menu"
+          }
+        }
+      ]
+    },
+    "header": {
+      "type": "header-section",
+      "settings": {
+        "show_location": true
+      }
+    },
+    "main": {
+      "type": "item-main",
+      "settings": {
+        "show_related": true
+      }
+    },
+    "footer": {
+      "type": "footer-section",
+      "settings": {}
+    }
+  },
+  "header_order": [
+    "announcement",
+    "header"
+  ],
+  "order": [
+    "main"
+  ],
+  "footer_order": [
+    "footer"
+  ]
+}

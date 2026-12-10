@@ -506,7 +506,166 @@
       });
   }
 
-  function start() { showSignedIn(); afterSignIn(); book(); rewards(); checkoutPoints(); bookingsMine(); gifts(); signInDialog(); accountMenu(); markAddresses(); }
+  function refreshSession() {
+    var ses = session();
+    if (!ses || !ses.refresh_token) return Promise.resolve("");
+    return fetch("/api/storefront/customer/auth/refresh", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ refresh_token: ses.refresh_token })
+    }).then(function (r) {
+      if (!r.ok) return "";
+      return r.json().then(function (d) {
+        if (!d || !d.access_token) return "";
+        saveSession(Object.assign({}, ses, d));
+        return d.access_token;
+      });
+    }).catch(function () { return ""; });
+  }
+
+  function orderTracker() {
+    var root = $("[data-order-root]");
+    if (!root) return;
+    var page = root.closest("[data-order-page]");
+    var orderId = (page && page.dataset.orderId) || decodeURIComponent(location.pathname.split("/").pop() || "");
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId)) return;
+    var trackingUrl = (page && page.dataset.trackingUrl) || "";
+    var liveSource = null;
+    var lastOrder = null;
+
+    function fmtTime(iso) {
+      if (!iso) return "";
+      try { return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; }
+    }
+
+    function computeSteps(o) {
+      var st = String(o.status || "pending").toLowerCase();
+      var ds = String(o.delivery_status || "").toLowerCase();
+      var isDel = o.order_type === "delivery";
+      var stage = 0;
+      if (st === "confirmed") stage = 1;
+      else if (st === "preparing") stage = 2;
+      else if (st === "ready") stage = 3;
+      else if (st === "completed") stage = 4;
+      if (isDel && (ds === "picked_up" || ds === "in_transit" || o.delivery_picked_up_at)) stage = Math.max(stage, 3);
+      if (isDel && (ds === "delivered" || o.delivery_delivered_at)) stage = 4;
+      var titles = {
+        pending: "Waiting for restaurant confirmation",
+        confirmed: "Order confirmed",
+        preparing: "Kitchen is preparing your order",
+        ready: isDel ? (ds === "picked_up" || ds === "in_transit" ? "Rider is on the way" : "Ready for rider pickup") : "Ready for pickup",
+        completed: isDel ? "Order delivered" : "Order picked up",
+        cancelled: "Order cancelled"
+      };
+      var items = [
+        { label: "Order placed", time: fmtTime(o.created_at) },
+        { label: "Confirmed", time: fmtTime(o.confirmed_at) },
+        { label: "Preparing", time: fmtTime(o.preparing_at) },
+        { label: isDel ? "Out for delivery" : "Ready for pickup", time: fmtTime(isDel ? (o.delivery_picked_up_at || o.ready_at) : o.ready_at) },
+        { label: isDel ? "Delivered" : "Completed", time: fmtTime(isDel ? (o.delivery_delivered_at || o.completed_at) : o.completed_at) }
+      ];
+      return { st: st, stage: stage, title: titles[st] || ("Status: " + st), items: items };
+    }
+
+    function renderTracker(o) {
+      if (!o || !o.id) return;
+      lastOrder = o;
+      var detail = $(".order-detail", root);
+      if (!detail) return;
+      var box = $("[data-mh-tracker]", detail);
+      if (!box) {
+        box = document.createElement("section");
+        box.className = "card order-tracker";
+        box.setAttribute("data-mh-tracker", "");
+        detail.insertBefore(box, detail.firstChild);
+      }
+      var info = computeSteps(o);
+      var terminal = info.st === "completed" || info.st === "cancelled";
+      var pillCls = info.st === "completed" ? "live-pill is-done" : (info.st === "cancelled" ? "live-pill is-bad" : "live-pill");
+      var pillText = info.st === "completed" ? "Completed" : (info.st === "cancelled" ? "Cancelled" : "Live updates");
+      var eta = (!terminal && o.estimated_ready_minutes) ? ("Estimated time: ~" + o.estimated_ready_minutes + " mins") : (o.cancel_reason || "");
+
+      var html = "<div class=\"tracker-head\"><div><h2 class=\"tracker-title\">" + esc(info.title) + "</h2>" +
+        (eta ? "<p class=\"tracker-sub\">" + esc(eta) + "</p>" : "") +
+        "</div><span class=\"" + pillCls + "\">" + (!terminal ? "<span class=\"live-dot\" aria-hidden=\"true\"></span>" : "") + esc(pillText) + "</span></div>";
+
+      if (info.st !== "cancelled") {
+        html += "<ol class=\"tracker-steps\">";
+        info.items.forEach(function (step, idx) {
+          var cls = "tracker-step" + (idx < info.stage ? " is-done" : (idx === info.stage ? " is-current" : ""));
+          var mark = idx <= info.stage ? "✓" : String(idx + 1);
+          html += "<li class=\"" + cls + "\"><span class=\"tracker-step__dot\" aria-hidden=\"true\">" + mark + "</span><div><div class=\"tracker-step__label\">" +
+            esc(step.label) + "</div>" + (step.time ? "<div class=\"tracker-step__time\">" + esc(step.time) + "</div>" : "") + "</div></li>";
+        });
+        html += "</ol>";
+      }
+      box.innerHTML = html;
+
+      // Replace the external-tracking-app nag box when no external URL is configured
+      var trackBox = $(".track-box", detail);
+      if (trackBox && !trackingUrl) {
+        if (o.tracking_code && !terminal) {
+          var codeHtml = "<h3 style=\"margin:0 0 6px;font-size:1rem\">Order reference</h3><p style=\"display:flex;flex-wrap:wrap;gap:8px;align-items:center\">" +
+            "<span>Tracking code:</span><span class=\"code-chip\"><span>" + esc(o.tracking_code) + "</span></span></p>";
+          if (trackBox.getAttribute("data-mh-cleaned") !== o.status) {
+            trackBox.setAttribute("data-mh-cleaned", o.status);
+            trackBox.innerHTML = codeHtml;
+          }
+        } else {
+          trackBox.hidden = true;
+        }
+      }
+    }
+
+    function fetchOrder() {
+      var tok = token();
+      if (!tok) return Promise.resolve(null);
+      return fetch("/api/storefront/orders/" + encodeURIComponent(orderId), { headers: { Authorization: "Bearer " + tok }, credentials: "same-origin" })
+        .then(function (r) {
+          if (r.status === 401) {
+            return refreshSession().then(function (fresh) {
+              if (!fresh) return null;
+              return fetch("/api/storefront/orders/" + encodeURIComponent(orderId), { headers: { Authorization: "Bearer " + fresh }, credentials: "same-origin" })
+                .then(function (r2) { return r2.ok ? r2.json() : null; });
+            });
+          }
+          return r.ok ? r.json() : null;
+        })
+        .then(function (body) {
+          var o = body && body.order && body.order.id ? body.order : body;
+          if (o && o.id) renderTracker(o);
+          return o;
+        }).catch(function () { return null; });
+    }
+
+    function startLive(o) {
+      if (!o || o.status === "completed" || o.status === "cancelled" || liveSource || !window.EventSource) return;
+      var tok = token();
+      if (!tok) return;
+      try {
+        liveSource = new EventSource("/api/storefront/orders/" + encodeURIComponent(orderId) + "/stream?token=" + encodeURIComponent(tok));
+        liveSource.onmessage = function () {
+          fetchOrder().then(function (updated) {
+            if (updated && (updated.status === "completed" || updated.status === "cancelled") && liveSource) {
+              liveSource.close();
+              liveSource = null;
+            }
+          });
+        };
+        liveSource.onerror = function () {
+          if (liveSource) { liveSource.close(); liveSource = null; }
+        };
+      } catch (e) {}
+    }
+
+    fetchOrder().then(function (o) { startLive(o); });
+    new MutationObserver(function () {
+      if (lastOrder && $(".order-detail", root) && !$("[data-mh-tracker]", root)) renderTracker(lastOrder);
+    }).observe(root, { childList: true });
+  }
+
+  function start() { showSignedIn(); afterSignIn(); book(); rewards(); checkoutPoints(); bookingsMine(); gifts(); signInDialog(); accountMenu(); markAddresses(); orderTracker(); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();

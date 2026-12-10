@@ -1,0 +1,21 @@
+<div class="section orders-page account-page" data-section-id="{{ section.id | escape }}" data-section-type="{{ section.type | escape }}" data-orders-page>
+  <div class="container acct">
+    <aside class="acct__side">
+      {% render 'account-nav', current: 'orders', routes: routes %}
+    </aside>
+    <div class="acct__main">
+      <h1 class="page-title" tabindex="-1">{{ section.settings.heading | default: 'My Orders' | escape }}</h1>
+      <noscript><p class="notice">Your order history needs JavaScript. Please turn it on to continue.</p></noscript>
+      <div data-orders-root><p class="muted" role="status">Loading your orders…</p></div>
+    </div>
+  </div>
+</div>
+
+{% schema %}
+{
+  "name": "Order history",
+  "settings": [
+    { "type": "text", "id": "heading", "label": "Heading", "default": "My Orders" }
+  ]
+}
+{% endschema %}
