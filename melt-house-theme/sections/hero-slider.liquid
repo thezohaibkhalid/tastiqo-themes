@@ -10,14 +10,10 @@
       {% capture hs_desktop %}{% render 'hero-image-url', block: block, variant: 'desktop' %}{% endcapture %}{% assign hs_desktop = hs_desktop | strip %}
       {% if hs_desktop != '' %}
       {% assign hs_index = hs_index | plus: 1 %}
-      {% capture hs_mobile %}{% render 'hero-image-url', block: block, variant: 'mobile' %}{% endcapture %}{% assign hs_mobile = hs_mobile | strip %}
       {% capture hs_link %}{% render 'safe-url', url: block.settings.link %}{% endcapture %}{% assign hs_link = hs_link | strip %}
       <div class="hero__slide" role="group" aria-roledescription="slide" aria-label="{{ hs_index }} of {{ hero_slides }}" data-block-id="{{ block.id | escape }}" data-block-type="{{ block.type | escape }}" data-carousel-slide>
         {% if hs_link != '' %}<a class="hero__link" href="{{ hs_link | escape }}">{% else %}<div class="hero__link">{% endif %}
-          <picture>
-            {% if hs_mobile != '' and hs_mobile != hs_desktop %}<source media="(max-width: 767px)" srcset="{{ hs_mobile | escape }}" width="800" height="800">{% endif %}
-            <img class="hero__img{% if hs_mobile == '' or hs_mobile == hs_desktop %} hero__img--single{% endif %}" src="{{ hs_desktop | escape }}" alt="{{ block.settings.alt | escape }}" width="1920" height="600" {% if hs_index == 1 %}fetchpriority="high"{% else %}loading="lazy"{% endif %} decoding="async">
-          </picture>
+          <img class="hero__img" src="{{ hs_desktop | escape }}" alt="{{ block.settings.alt | escape }}" width="1920" height="600" {% if hs_index == 1 %}fetchpriority="high"{% else %}loading="lazy"{% endif %} decoding="async">
         {% if hs_link != '' %}</a>{% else %}</div>{% endif %}
       </div>
       {% endif %}
@@ -25,10 +21,8 @@
   </div>
   {% if hero_slides > 1 %}
   <div class="hero__controls" data-carousel-controls hidden>
-    <button type="button" class="hero__btn" data-carousel-prev aria-label="Previous slide">{% render 'icon', name: 'chevron-left', icon_size: 20 %}</button>
-    <span class="hero__pos" data-carousel-pos aria-live="off">1 / {{ hero_slides }}</span>
-    <button type="button" class="hero__btn" data-carousel-next aria-label="Next slide">{% render 'icon', name: 'chevron-right', icon_size: 20 %}</button>
-    <button type="button" class="hero__btn" data-carousel-toggle aria-label="Pause slideshow" aria-pressed="false">{% render 'icon', name: 'pause', icon_size: 18 %}</button>
+    <button type="button" class="hero__btn hero__btn--prev" data-carousel-prev aria-label="Previous slide">{% render 'icon', name: 'chevron-left', icon_size: 20 %}</button>
+    <button type="button" class="hero__btn hero__btn--next" data-carousel-next aria-label="Next slide">{% render 'icon', name: 'chevron-right', icon_size: 20 %}</button>
   </div>
   {% endif %}
 </section>
@@ -39,7 +33,7 @@
 {% schema %}
 {
   "name": "Hero slideshow",
-  "description": "Image carousel. Upload a wide desktop image (1920 × 600) and a square mobile image (800 × 800) per slide. Slides without an image are not shown.",
+  "description": "Image carousel. Upload a single banner image (1920 × 600) per slide — shown at the same ratio on desktop and mobile. Slides without an image are not shown.",
   "settings": [
     { "type": "text", "id": "label", "label": "Accessible name", "default": "Promotions" },
     { "type": "text", "id": "page_heading", "label": "Hidden page heading (for screen readers)", "info": "[restaurant] is replaced with your restaurant name. Leave empty if another section provides the page heading.", "default": "[restaurant] — order online" },
@@ -51,8 +45,7 @@
       "type": "slide",
       "name": "Slide",
       "settings": [
-        { "type": "image_picker", "id": "image", "label": "Desktop image (1920 × 600)" },
-        { "type": "image_picker", "id": "mobile_image", "label": "Mobile image (800 × 800)" },
+        { "type": "image_picker", "id": "image", "label": "Banner image (1920 × 600)" },
         { "type": "select", "id": "bundled_art", "label": "Bundled artwork when no image is chosen", "default": "none", "options": [
           { "value": "none", "label": "None" },
           { "value": "crispy", "label": "Crispy box" },
