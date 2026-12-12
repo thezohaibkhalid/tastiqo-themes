@@ -533,28 +533,41 @@
     var trackingUrl = (page && page.dataset.trackingUrl) || "";
     var liveSource = null;
     var lastOrder = null;
+    var pollTimer = null;
+    var retryTimer = null;
+    var destroyed = false;
+
+    function isTerminal(o) {
+      return !!(o && (o.status === "completed" || o.status === "cancelled"));
+    }
 
     function fmtTime(iso) {
       if (!iso) return "";
-      try { return new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); } catch (e) { return ""; }
+      try {
+        var tz = (site().localization && site().localization.timezone) || undefined;
+        return new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+      } catch (e) { return ""; }
     }
 
     function computeSteps(o) {
       var st = String(o.status || "pending").toLowerCase();
       var ds = String(o.delivery_status || "").toLowerCase();
       var isDel = o.order_type === "delivery";
+      var arrived = ds === "arrived" || Boolean(o.delivery_arrived_at);
       var stage = 0;
       if (st === "confirmed") stage = 1;
       else if (st === "preparing") stage = 2;
       else if (st === "ready") stage = 3;
       else if (st === "completed") stage = 4;
-      if (isDel && (ds === "picked_up" || ds === "in_transit" || o.delivery_picked_up_at)) stage = Math.max(stage, 3);
+      if (isDel && (ds === "picked_up" || ds === "in_transit" || arrived || o.delivery_picked_up_at)) stage = Math.max(stage, 3);
       if (isDel && (ds === "delivered" || o.delivery_delivered_at)) stage = 4;
       var titles = {
         pending: "Waiting for restaurant confirmation",
         confirmed: "Order confirmed",
         preparing: "Kitchen is preparing your order",
-        ready: isDel ? (ds === "picked_up" || ds === "in_transit" ? "Rider is on the way" : "Ready for rider pickup") : "Ready for pickup",
+        ready: isDel
+          ? (arrived ? "Rider has arrived" : (ds === "picked_up" || ds === "in_transit" ? "Rider is on the way" : "Ready for rider pickup"))
+          : "Ready for pickup",
         completed: isDel ? "Order delivered" : "Order picked up",
         cancelled: "Order cancelled"
       };
@@ -562,7 +575,7 @@
         { label: "Order placed", time: fmtTime(o.created_at) },
         { label: "Confirmed", time: fmtTime(o.confirmed_at) },
         { label: "Preparing", time: fmtTime(o.preparing_at) },
-        { label: isDel ? "Out for delivery" : "Ready for pickup", time: fmtTime(isDel ? (o.delivery_picked_up_at || o.ready_at) : o.ready_at) },
+        { label: isDel ? "Out for delivery" : "Ready for pickup", time: fmtTime(isDel ? (o.delivery_in_transit_at || o.delivery_picked_up_at) : o.ready_at) },
         { label: isDel ? "Delivered" : "Completed", time: fmtTime(isDel ? (o.delivery_delivered_at || o.completed_at) : o.completed_at) }
       ];
       return { st: st, stage: stage, title: titles[st] || ("Status: " + st), items: items };
@@ -639,25 +652,76 @@
         }).catch(function () { return null; });
     }
 
+    function stopTimers() {
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+    }
+
+    function stopLive() {
+      stopTimers();
+      if (liveSource) { liveSource.close(); liveSource = null; }
+    }
+
+    function triggerRefresh() {
+      if (!root.isConnected) return;
+      if (root.dataset.mhRef === "1") {
+        window.dispatchEvent(new CustomEvent("mh:order-refresh"));
+      } else {
+        fetchOrder();
+      }
+    }
+
+    function startPolling() {
+      if (pollTimer || isTerminal(lastOrder) || destroyed) return;
+      pollTimer = setInterval(function () {
+        if (destroyed || !root.isConnected || isTerminal(lastOrder)) { stopLive(); return; }
+        if (!document.hidden) triggerRefresh();
+      }, 4000);
+    }
+
     function startLive(o) {
-      if (!o || o.status === "completed" || o.status === "cancelled" || liveSource || !window.EventSource) return;
+      if (o) lastOrder = o;
+      if (destroyed || !lastOrder || isTerminal(lastOrder)) { stopLive(); return; }
+      if (!window.EventSource) { startPolling(); return; }
+      if (liveSource) return;
       var tok = token();
       if (!tok) return;
       try {
         liveSource = new EventSource("/api/storefront/orders/" + encodeURIComponent(orderId) + "/stream?token=" + encodeURIComponent(tok));
+        liveSource.onopen = function () {
+          if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        };
         liveSource.onmessage = function () {
-          fetchOrder().then(function (updated) {
-            if (updated && (updated.status === "completed" || updated.status === "cancelled") && liveSource) {
-              liveSource.close();
-              liveSource = null;
-            }
-          });
+          triggerRefresh();
         };
         liveSource.onerror = function () {
           if (liveSource) { liveSource.close(); liveSource = null; }
+          if (!isTerminal(lastOrder) && !destroyed) {
+            startPolling();
+            if (!retryTimer) {
+              retryTimer = setTimeout(function () {
+                retryTimer = null;
+                startLive(lastOrder);
+              }, 8000);
+            }
+          }
         };
-      } catch (e) {}
+      } catch (e) { startPolling(); }
     }
+
+    window.addEventListener("mh:order-loaded", function (ev) {
+      var o = ev && ev.detail;
+      if (!o || !o.id) return;
+      renderTracker(o);
+      if (isTerminal(o)) stopLive();
+      else startLive(o);
+    });
+    document.addEventListener("visibilitychange", function () {
+      if (!document.hidden && lastOrder && !isTerminal(lastOrder)) {
+        triggerRefresh();
+        startLive(lastOrder);
+      }
+    });
 
     fetchOrder().then(function (o) { startLive(o); });
     new MutationObserver(function () {

@@ -22,7 +22,7 @@
     <form class="menu-search" action="{{ routes.search | default: '/search' }}" method="get" role="search" data-menu-search>
       <label class="visually-hidden" for="{{ section.id | escape }}-q">Search the menu</label>
       {% render 'icon', name: 'search', icon_size: 20 %}
-      <input class="menu-search__input" id="{{ section.id | escape }}-q" type="search" name="q" placeholder="Search dishes, e.g. pizza" autocomplete="off" enterkeyhint="search" data-menu-filter>
+      <input class="menu-search__input" id="{{ section.id | escape }}-q" type="search" name="q" placeholder="Search dishes on the menu" autocomplete="off" enterkeyhint="search" data-menu-filter>
       <button class="btn btn--primary btn--sm menu-search__submit" type="submit">Search</button>
     </form>
     <p class="menu__empty empty-note" data-menu-noresults hidden>No dishes match your search. <button type="button" class="link-btn" data-menu-clear>Clear search</button></p>

@@ -12,7 +12,7 @@
         {% if cs_img == '' %}{% for cs_it in c.items %}{% if cs_img == '' and cs_it.imageUrl and cs_it.imageUrl != '' %}{% assign cs_img = cs_it.imageUrl %}{% endif %}{% endfor %}{% endif %}
         <li>
           <a class="cat-strip__item" href="{{ c.url | escape }}" data-category-link="{{ c.handle | escape }}">
-            <span class="cat-strip__ring">{% if cs_img != '' %}<img src="{{ cs_img | escape }}" alt="" width="96" height="96" loading="lazy" decoding="async">{% else %}{% render 'icon', name: 'logo', icon_size: 34 %}{% endif %}</span>
+            <span class="cat-strip__ring">{% if cs_img != '' %}<img src="{{ cs_img | escape }}" alt="" width="96" height="96" decoding="async">{% else %}{% render 'icon', name: 'logo', icon_size: 34 %}{% endif %}</span>
             <span class="cat-strip__name">{{ c.title | escape }}</span>
           </a>
         </li>
