@@ -553,32 +553,64 @@
       var st = String(o.status || "pending").toLowerCase();
       var ds = String(o.delivery_status || "").toLowerCase();
       var isDel = o.order_type === "delivery";
-      var arrived = ds === "arrived" || Boolean(o.delivery_arrived_at);
-      var stage = 0;
-      if (st === "confirmed") stage = 1;
-      else if (st === "preparing") stage = 2;
-      else if (st === "ready") stage = 3;
-      else if (st === "completed") stage = 4;
-      if (isDel && (ds === "picked_up" || ds === "in_transit" || arrived || o.delivery_picked_up_at)) stage = Math.max(stage, 3);
-      if (isDel && (ds === "delivered" || o.delivery_delivered_at)) stage = 4;
-      var titles = {
-        pending: "Waiting for restaurant confirmation",
-        confirmed: "Order confirmed",
-        preparing: "Kitchen is preparing your order",
-        ready: isDel
-          ? (arrived ? "Rider has arrived" : (ds === "picked_up" || ds === "in_transit" ? "Rider is on the way" : "Ready for rider pickup"))
-          : "Ready for pickup",
-        completed: isDel ? "Order delivered" : "Order picked up",
-        cancelled: "Order cancelled"
+      var isDineIn = o.order_type === "dine_in";
+      var orderRank = { pending: 0, confirmed: 1, preparing: 2, ready: 3, completed: 4 };
+      var reached = function (target) {
+        return st !== "cancelled" && (orderRank[st] || 0) >= (orderRank[target] || 0);
       };
-      var items = [
-        { label: "Order placed", time: fmtTime(o.created_at) },
-        { label: "Confirmed", time: fmtTime(o.confirmed_at) },
-        { label: "Preparing", time: fmtTime(o.preparing_at) },
-        { label: isDel ? "Out for delivery" : "Ready for pickup", time: fmtTime(isDel ? (o.delivery_in_transit_at || o.delivery_picked_up_at) : o.ready_at) },
-        { label: isDel ? "Delivered" : "Completed", time: fmtTime(isDel ? (o.delivery_delivered_at || o.completed_at) : o.completed_at) }
-      ];
-      return { st: st, stage: stage, title: titles[st] || ("Status: " + st), items: items };
+      var arrived = ds === "arrived" || Boolean(o.delivery_arrived_at);
+      var delivered = ds === "delivered" || Boolean(o.delivery_delivered_at) || st === "completed";
+      var inTransit = ds === "in_transit" || arrived;
+      var pickedUp = ds === "picked_up" || inTransit || delivered || Boolean(o.delivery_picked_up_at);
+      var assigned = ds === "assigned" || pickedUp || Boolean(o.delivery_assigned_at);
+
+      var items;
+      var title;
+      if (isDel) {
+        items = [
+          { label: "Order placed", time: fmtTime(o.created_at), done: true },
+          { label: "Confirmed", time: fmtTime(o.confirmed_at), done: reached("confirmed") || assigned },
+          { label: "Preparing", time: fmtTime(o.preparing_at), done: reached("ready") || pickedUp },
+          { label: "Picked up by rider", time: fmtTime(o.delivery_picked_up_at), done: pickedUp },
+          { label: "On the way", time: fmtTime(o.delivery_arrived_at), done: delivered },
+          { label: "Delivered", time: fmtTime(o.delivery_delivered_at || o.completed_at), done: delivered }
+        ];
+        if (st === "cancelled") title = "Order cancelled";
+        else if (delivered) title = "Order delivered";
+        else if (arrived) title = "Rider has arrived";
+        else if (ds === "in_transit") title = "Rider is on the way";
+        else if (ds === "picked_up" || o.delivery_picked_up_at) title = "Order picked up by rider";
+        else if (assigned && st === "ready") title = "Rider assigned";
+        else if (st === "ready") title = "Ready — waiting for a rider";
+        else if (st === "preparing") title = assigned ? "Kitchen is preparing your order · Rider assigned" : "Kitchen is preparing your order";
+        else if (st === "confirmed") title = "Order confirmed";
+        else title = "Waiting for restaurant confirmation";
+      } else {
+        items = [
+          { label: "Order placed", time: fmtTime(o.created_at), done: true },
+          { label: "Confirmed", time: fmtTime(o.confirmed_at), done: reached("confirmed") },
+          { label: "Preparing", time: fmtTime(o.preparing_at), done: reached("ready") },
+          { label: isDineIn ? "Ready to serve" : "Ready for pickup", time: fmtTime(o.ready_at), done: reached("ready") },
+          { label: isDineIn ? "Served" : "Collected", time: fmtTime(o.completed_at), done: st === "completed" }
+        ];
+        var nonDelTitles = {
+          pending: "Waiting for restaurant confirmation",
+          confirmed: "Order confirmed",
+          preparing: "Kitchen is preparing your order",
+          ready: isDineIn ? "Ready to serve" : "Ready for pickup",
+          completed: isDineIn ? "Order served" : "Order collected",
+          cancelled: "Order cancelled"
+        };
+        title = nonDelTitles[st] || ("Status: " + st);
+      }
+
+      var currentIdx = -1;
+      if (st !== "cancelled") {
+        for (var i = 0; i < items.length; i++) {
+          if (!items[i].done) { currentIdx = i; break; }
+        }
+      }
+      return { st: st, isDel: isDel, currentIdx: currentIdx, title: title, items: items };
     }
 
     function renderTracker(o) {
@@ -604,10 +636,10 @@
         "</div><span class=\"" + pillCls + "\">" + (!terminal ? "<span class=\"live-dot\" aria-hidden=\"true\"></span>" : "") + esc(pillText) + "</span></div>";
 
       if (info.st !== "cancelled") {
-        html += "<ol class=\"tracker-steps\">";
+        html += "<ol class=\"tracker-steps" + (info.isDel ? " is-delivery" : "") + "\">";
         info.items.forEach(function (step, idx) {
-          var cls = "tracker-step" + (idx < info.stage ? " is-done" : (idx === info.stage ? " is-current" : ""));
-          var mark = idx <= info.stage ? "✓" : String(idx + 1);
+          var cls = "tracker-step" + (step.done ? " is-done" : (idx === info.currentIdx ? " is-current" : ""));
+          var mark = step.done ? "✓" : String(idx + 1);
           html += "<li class=\"" + cls + "\"><span class=\"tracker-step__dot\" aria-hidden=\"true\">" + mark + "</span><div><div class=\"tracker-step__label\">" +
             esc(step.label) + "</div>" + (step.time ? "<div class=\"tracker-step__time\">" + esc(step.time) + "</div>" : "") + "</div></li>";
         });
