@@ -1186,7 +1186,13 @@
     else { if (ordersNotLoggedIn) ordersNotLoggedIn.style.display = 'block'; }
   }
 
-  var ordersOffset = 0, ordersLimit = 20;
+  var ordersOffset = 0, ordersLimit = 20, ordersTimer = null, ordersShown = false;
+  // The newest page keeps itself up to date while an order is in progress.
+  function watchOrders(list) {
+    clearTimeout(ordersTimer);
+    if (ordersOffset === 0 && list.some(function(o) { return o.status !== 'completed' && o.status !== 'cancelled'; })) ordersTimer = setTimeout(function() { if (!document.hidden) loadOrders(false); }, 8000);
+  }
+  document.addEventListener('visibilitychange', function() { if (!document.hidden && ordersShown && ordersOffset === 0) loadOrders(false); });
   function loadOrders(append) {
     var listEl = document.getElementById('orders-list');
     var emptyEl = document.getElementById('orders-empty');
@@ -1201,10 +1207,12 @@
           var typeLabel = o.order_type === 'dine_in' ? 'Dine in' : (o.order_type || '');
           return '<a class="cb-order-card" href="/account/orders/' + encodeURIComponent(o.id) + '"><div class="cb-order-card-info"><div class="cb-order-card-number">Order #' + o.order_number + '</div><div class="cb-order-card-meta">' + d + ' &middot; ' + typeLabel + '</div></div><span class="cb-order-status-badge ' + o.status + '">' + orderStatusLabel(o.status, o.order_type) + '</span><div class="cb-order-card-total">' + o.currency + ' ' + parseFloat(o.total).toFixed(2) + '</div><span class="cb-order-card-chevron" aria-hidden="true">›</span></a>';
         }).join('');
-        if (append) listEl.insertAdjacentHTML('beforeend', html); else listEl.innerHTML = html;
+        if (!append && ordersOffset > 0) return; // older orders were opened meanwhile
+        if (append) listEl.insertAdjacentHTML('beforeend', html); else if (listEl.__html !== html) { listEl.__html = html; listEl.innerHTML = html; }
+        ordersShown = true; watchOrders(data.orders);
         if (data.orders.length + ordersOffset < data.total) { if (pagEl) pagEl.style.display = 'block'; } else { if (pagEl) pagEl.style.display = 'none'; }
       })
-      .catch(function() { if (!append) listEl.innerHTML = '<p style="text-align:center;padding:2rem;color:var(--cb-text-muted);">Failed to load orders.</p>'; });
+      .catch(function() { if (ordersShown) { if (!append) ordersTimer = setTimeout(function() { if (ordersOffset === 0) loadOrders(false); }, 8000); return; } if (!append) listEl.innerHTML = '<p style="text-align:center;padding:2rem;color:var(--cb-text-muted);">Failed to load orders.</p>'; });
   }
 
   var loadMoreBtn = document.getElementById('orders-load-more');

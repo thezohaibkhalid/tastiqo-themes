@@ -723,7 +723,9 @@
         liveSource.onopen = function () {
           if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
         };
-        liveSource.onmessage = function () {
+        liveSource.onmessage = function (e) {
+          // The website shows the order's status, not the rider's position.
+          if (/"type":"(rider_location|chat_message)"/.test(e.data)) return;
           triggerRefresh();
         };
         liveSource.onerror = function () {
@@ -761,7 +763,38 @@
     }).observe(root, { childList: true });
   }
 
-  function start() { showSignedIn(); afterSignIn(); book(); rewards(); checkoutPoints(); bookingsMine(); gifts(); signInDialog(); accountMenu(); markAddresses(); orderTracker(); }
+  // My orders: while one is in progress, keep the status of the listed orders
+  // current without a reload (theme.js draws the list, this updates the pills).
+  function ordersList() {
+    var root = $("[data-orders-root]"); if (!root) return;
+    // Same wording and colours as the status pills theme.js draws.
+    var TONES = { pending: ["Waiting for the restaurant to confirm", "warn"], confirmed: ["Confirmed", "ok"], preparing: ["Being prepared", "ok"], ready: ["Ready", "ok"], completed: ["Completed", "muted"], cancelled: ["Cancelled", "error"] };
+    var known = {}, timer, seen = false;
+    function tick() {
+      clearTimeout(timer);
+      if (document.hidden || !token() || !root.isConnected) return;
+      fetch("/api/storefront/orders?limit=20&offset=0", { headers: authHeaders(), credentials: "same-origin" }).then(function (r) {
+        if (r.status === 401) return refreshSession().then(function (t) { return t ? { orders: null } : null; });
+        return r.ok ? r.json() : { orders: null };
+      }).then(function (body) {
+        if (!body) return;
+        var active = !seen; if (body.orders) seen = true;
+        (body.orders || []).forEach(function (o) {
+          if (o.status !== "completed" && o.status !== "cancelled") active = true;
+          if (known[o.id] && known[o.id] !== o.status) {
+            var pill = $("a[href$='" + o.id + "'] .status-pill", root), tone = TONES[o.status];
+            if (pill && tone) { pill.className = "status-pill status-pill--" + tone[1]; pill.textContent = tone[0]; }
+          }
+          known[o.id] = o.status;
+        });
+        if (active || !body.orders) timer = setTimeout(tick, 5000);
+      }).catch(function () { timer = setTimeout(tick, 5000); });
+    }
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) tick(); });
+    tick();
+  }
+
+  function start() { showSignedIn(); afterSignIn(); book(); rewards(); checkoutPoints(); bookingsMine(); gifts(); signInDialog(); accountMenu(); markAddresses(); orderTracker(); ordersList(); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();

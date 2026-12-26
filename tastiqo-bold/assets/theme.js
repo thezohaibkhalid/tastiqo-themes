@@ -795,71 +795,152 @@
   /* ── Account, orders, tracking ───────────────────────────────── */
   var STEPS_DELIVERY = [['pending', 'Order placed'], ['confirmed', 'Confirmed'], ['preparing', 'Being prepared'], ['ready', 'Ready'], ['out_for_delivery', 'On the way'], ['completed', 'Delivered']];
   var STEPS_PICKUP = [['pending', 'Order placed'], ['confirmed', 'Confirmed'], ['preparing', 'Being prepared'], ['ready', 'Ready for pickup'], ['completed', 'Collected']];
-  function statusLabel(s) { return String(s || '').replace(/_/g, ' '); }
+  var LABELS = { pending: 'Order placed', confirmed: 'Confirmed', preparing: 'Being prepared', ready: 'Ready', out_for_delivery: 'On the way', completed: 'Completed', cancelled: 'Cancelled', rejected: 'Rejected' };
+  function statusLabel(s) { return LABELS[s] || String(s || '').replace(/_/g, ' '); }
+  function ended(st) { return st === 'completed' || st === 'cancelled' || st === 'rejected'; }
+  // The order itself stays "ready" while a rider carries it: the delivery says the rest.
+  function stage(o) {
+    if (ended(o.status) || o.order_type !== 'delivery') return o.status;
+    return o.delivery_status === 'in_transit' ? 'out_for_delivery' : (o.delivery_status === 'delivered' ? 'completed' : o.status);
+  }
   function amount(o, k) { return o[k] == null ? '' : money(Math.round(Number(o[k]) * MINOR)); }
   function fmtDate(s) { try { return new Date(s).toLocaleString(DATA.locale || undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }); } catch (e) { return ''; } }
   function orderRows(list) {
     if (!list.length) return '<p class="tb-fine">No orders yet. <a href="/menu">Order something tasty</a></p>';
     return list.map(function (o) {
-      var bad = o.status === 'cancelled' || o.status === 'rejected', done = o.status === 'completed';
+      var st = stage(o), bad = st === 'cancelled' || st === 'rejected', done = st === 'completed';
       return '<a class="tb-orderrow" href="/account/orders/' + encodeURIComponent(o.id) + '"><span><strong>#' + esc(o.order_number || String(o.id).slice(0, 8)) + '</strong><br><span class="tb-orderrow__meta">' + esc(fmtDate(o.created_at)) + ' · ' + esc(o.order_type || '') + '</span></span>' +
-        '<span style="text-align:right"><span class="tb-pill' + (bad ? ' tb-pill--bad' : (done ? '' : ' tb-pill--live')) + '">' + esc(statusLabel(o.status)) + '</span><br><strong>' + amount(o, 'total') + '</strong></span></a>';
+        '<span style="text-align:right"><span class="tb-pill' + (bad ? ' tb-pill--bad' : (done ? '' : ' tb-pill--live')) + '">' + esc(statusLabel(st)) + '</span><br><strong>' + amount(o, 'total') + '</strong></span></a>';
     }).join('');
+  }
+  // Runs load() again every `ms` while it asks to (returns true), pauses in a
+  // hidden tab and catches up as soon as the tab is shown again.
+  function keepFresh(load, ms) {
+    var timer, busy;
+    function run() {
+      clearTimeout(timer); if (busy) return; busy = true;
+      load().then(function (again) { busy = false; if (again && !d.hidden) timer = setTimeout(run, ms); }, function () { busy = false; timer = setTimeout(run, ms); });
+    }
+    on(d, 'visibilitychange', function () { if (!d.hidden) run(); });
+    run();
   }
   function initOrders() {
     $$('[data-tb-orders]').forEach(function (box) {
       if (!Auth.token()) { box.innerHTML = '<p>Sign in to see your orders.</p><p><a class="tb-btn tb-btn--primary" href="/account/login?return=' + encodeURIComponent(location.pathname) + '">Sign in</a></p>'; return; }
-      api('GET', '/api/storefront/orders?limit=' + (Number(box.getAttribute('data-limit')) || 20) + '&offset=0').then(function (res) {
-        if (res.status === 401) { Auth.clear(); return initOrders(); }
-        var list = res.ok ? (Array.isArray(res.body) ? res.body : (res.body && (res.body.orders || res.body.data)) || []) : [];
-        box.innerHTML = res.ok ? orderRows(list) : '<p class="tb-error">Could not load your orders.</p>';
-      });
+      if (box.__live) return; box.__live = 1;
+      var shown = '';
+      keepFresh(function () {
+        if (!Auth.token()) { box.__live = 0; return Promise.resolve(false); }
+        return api('GET', '/api/storefront/orders?limit=' + (Number(box.getAttribute('data-limit')) || 20) + '&offset=0').then(function (res) {
+          if (res.status === 401) { box.__live = 0; Auth.clear(); initOrders(); return false; }
+          if (!res.ok) { if (!shown) box.innerHTML = '<p class="tb-error">Could not load your orders. Trying again…</p>'; return true; }
+          var list = Array.isArray(res.body) ? res.body : (res.body && (res.body.orders || res.body.data)) || [];
+          // Only a ready delivery needs a second look: is it on the road yet?
+          return Promise.all(list.filter(function (o) { return o.status === 'ready' && o.order_type === 'delivery'; }).slice(0, 3).map(function (o) {
+            return api('GET', '/api/storefront/orders/' + encodeURIComponent(o.id)).then(function (r) { if (r.ok && r.body) o.delivery_status = (r.body.order || r.body).delivery_status; });
+          })).then(function () {
+            var html = orderRows(list); if (html !== shown) { shown = html; box.innerHTML = html; }
+            return list.some(function (o) { return !ended(o.status); });
+          });
+        });
+      }, 6000);
     });
   }
   function renderOrder(box, o) {
-    var steps = o.order_type === 'pickup' ? STEPS_PICKUP : STEPS_DELIVERY, idx = -1, st = o.status;
+    var steps = o.order_type === 'pickup' ? STEPS_PICKUP : STEPS_DELIVERY, idx = -1, st = stage(o);
     steps.forEach(function (s, i) { if (s[0] === st) idx = i; });
-    if (st === 'out_for_delivery' && o.order_type !== 'delivery') idx = 3;
     var cancelled = st === 'cancelled' || st === 'rejected';
     var items = (o.items || []).map(function (it) {
       var mods = (it.modifiers || []).map(function (m) { return esc(m.name || m.modifier_name || ''); }).filter(Boolean).join(', ');
       return '<div class="tb-sumrow"><span>' + (it.quantity || 1) + ' × ' + esc(it.product_name || it.name || '') + (mods ? '<br><span class="tb-fine">' + mods + '</span>' : '') + '</span><span>' + amount(it, 'subtotal') + '</span></div>';
     }).join('');
-    box.innerHTML = '<p><strong>Order #' + esc(o.order_number || '') + '</strong> · <span class="tb-pill' + (cancelled ? ' tb-pill--bad' : ' tb-pill--live') + '">' + esc(statusLabel(st)) + '</span></p>' +
+    box.innerHTML = '<p><strong>Order #' + esc(o.order_number || '') + '</strong> · <span class="tb-pill' + (cancelled ? ' tb-pill--bad' : ' tb-pill--live') + '">' + esc(st === 'out_for_delivery' && o.delivery_arrived_at ? 'Rider has arrived' : statusLabel(st)) + '</span></p>' +
       (o.tracking_code ? '<p class="tb-fine">Tracking code: <strong>' + esc(o.tracking_code) + '</strong></p>' : '') +
       (cancelled ? '<p class="tb-notice tb-notice--warn">This order was cancelled' + (o.cancel_reason ? ': ' + esc(o.cancel_reason) : '.') + '</p>' :
         '<ol class="tb-steps">' + steps.map(function (s, i) { return '<li class="' + (i < idx ? 'is-done' : (i === idx ? (st === 'completed' ? 'is-done' : 'is-now') : '')) + '"' + (i === idx ? ' aria-current="step"' : '') + '>' + s[1] + '</li>'; }).join('') + '</ol>') +
-      (o.estimated_ready_minutes && !cancelled && st !== 'completed' ? '<p class="tb-fine">Estimated ready in about ' + Number(o.estimated_ready_minutes) + ' minutes.</p>' : '') +
+      (o.estimated_ready_minutes && (st === 'confirmed' || st === 'preparing') ? '<p class="tb-fine">Estimated ready in about ' + Number(o.estimated_ready_minutes) + ' minutes.</p>' : '') +
       (items ? '<div class="tb-card__title" style="margin-top:16px">Items</div>' + items : '') +
       '<div class="tb-sumrow tb-sumrow--total"><span>Total</span><strong>' + amount(o, 'total') + '</strong></div>';
-    return st === 'completed' || cancelled;
+    return ended(st);
+  }
+  function trackLookup(code, phone) {
+    return fetch('/api/track/lookup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tracking_code: code, phone: phone }) })
+      .then(function (r) { return r.json().catch(function () { return null; }).then(function (b) { return { ok: r.ok, status: r.status, body: b }; }); });
+  }
+  /* One order, kept live in `box`. src.load() → { ok, order, error };
+     src.stream() → event stream address or null. The stream says when something
+     changed; polling covers browsers, networks and guests without one. */
+  function followOrder(box, src) {
+    var html = '', order, es, timer, retry, busy, again, stopped;
+    function stop() { stopped = 1; clearTimeout(timer); clearTimeout(retry); if (es) { es.close(); es = null; } }
+    function plan() {
+      clearTimeout(timer); if (stopped || d.hidden) return;
+      timer = setTimeout(refresh, es ? 30000 : 6000);
+    }
+    function refresh() {
+      if (stopped) return; if (busy) { again = 1; return; } busy = 1;
+      src.load().then(function (res) {
+        if (stopped) return;
+        if (!res.ok) { if (!order) { box.innerHTML = '<p class="tb-error">' + esc(res.error) + '</p>'; if (res.gone) stop(); } return; }
+        order = res.order;
+        var tmp = d.createElement('div'), done = renderOrder(tmp, order);
+        // Redraw only on a real change, so screen readers are not interrupted.
+        if (tmp.innerHTML !== html) { html = tmp.innerHTML; box.innerHTML = html; }
+        if (done) { stop(); return; }
+        connect();
+      }, function () { if (!order) box.innerHTML = '<p class="tb-error">Network problem. Trying again…</p>'; }).then(function () {
+        busy = 0; if (again) { again = 0; refresh(); } else plan();
+      });
+    }
+    function connect() {
+      var url = !es && !retry && !stopped && !d.hidden && window.EventSource && src.stream && src.stream(); if (!url) return;
+      es = new EventSource(url);
+      es.onmessage = function (e) {
+        var m; try { m = JSON.parse(e.data); } catch (x) { return; }
+        if (m.type === 'delivery_status_update' ? m.status !== (order && order.delivery_status) || m.status === 'in_transit' : m.type === 'status_update' && m.status !== (order && order.status)) refresh();
+      };
+      // Reconnect with a fresh sign-in token; polling runs meanwhile.
+      es.onerror = function () { if (es) es.close(); es = null; if (stopped) return; retry = setTimeout(function () { retry = 0; connect(); }, 5000); plan(); };
+    }
+    on(d, 'visibilitychange', function () {
+      if (stopped) return;
+      if (d.hidden) { clearTimeout(timer); if (es) { es.close(); es = null; } } else { refresh(); }
+    });
+    refresh();
+    return stop;
   }
   function initOrder() {
     var sec = $('[data-tb-order]'); if (!sec) return;
-    var id = sec.getAttribute('data-id') || location.pathname.split('/').pop(), box = $('[data-tb-order-body]', sec), timer;
-    if (new URLSearchParams(location.search).get('placed')) toast('Order placed — thank you!');
-    function load() {
-      if (!Auth.token()) { box.innerHTML = '<p>Sign in to follow this order, or track it with your tracking code on <a href="/account/orders">My orders</a>.</p>'; return; }
-      api('GET', '/api/storefront/orders/' + encodeURIComponent(id)).then(function (res) {
-        if (!res.ok) { box.innerHTML = '<p class="tb-error">We could not find this order.</p>'; return; }
-        var finished = renderOrder(box, res.body.order || res.body);
-        clearTimeout(timer); if (!finished && !d.hidden) timer = setTimeout(load, 20000);
-      });
-    }
-    on(d, 'visibilitychange', function () { if (!d.hidden) load(); });
-    load();
+    var id = sec.getAttribute('data-id') || location.pathname.split('/').pop(), box = $('[data-tb-order-body]', sec), path = '/api/storefront/orders/' + encodeURIComponent(id);
+    if (new URLSearchParams(location.search).get('placed')) toast('Order placed. Thank you!');
+    if (!Auth.token()) { box.innerHTML = '<p>Sign in to follow this order, or track it with your tracking code on <a href="/account/orders">My orders</a>.</p>'; return; }
+    followOrder(box, {
+      load: function () {
+        return api('GET', path).then(function (res) {
+          var o = res.ok && res.body ? res.body.order || res.body : null;
+          if (res.status === 401) { Auth.clear(); return { ok: false, gone: true, error: 'Please sign in again to follow this order.' }; }
+          return o ? { ok: true, order: o } : { ok: false, gone: res.status === 404 || res.status === 400, error: res.status === 404 || res.status === 400 ? 'We could not find this order.' : 'Could not load this order. Trying again…' };
+        });
+      },
+      stream: function () { var t = Auth.token(); return t ? path + '/stream?token=' + encodeURIComponent(t) : null; }
+    });
   }
   function initTrackForm() {
-    var f = $('[data-tb-track-form]'); if (!f) return;
+    var f = $('[data-tb-track-form]'), stop; if (!f) return;
     on(f, 'submit', function (e) {
       e.preventDefault();
-      var out = $('[data-tb-track-result]');
-      fetch('/api/track/lookup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tracking_code: f.elements.tracking_code.value.trim(), phone: f.elements.phone.value.trim() }) })
-        .then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
-        .then(function (res) {
-          if (!res.ok) { out.innerHTML = '<p class="tb-error">' + esc(errText(res, 'Order not found.')) + '</p>'; return; }
-          var o = res.body.order || res.body; renderOrder(out, o);
-        }).catch(function () { out.innerHTML = '<p class="tb-error">Network problem — please try again.</p>'; });
+      var code = f.elements.tracking_code.value.trim(), phone = f.elements.phone.value.trim();
+      if (stop) stop();
+      stop = followOrder($('[data-tb-track-result]'), {
+        load: function () {
+          return trackLookup(code, phone).then(function (res) {
+            if (!res.ok) return { ok: false, gone: res.status !== 429 && res.status < 500, error: errText(res, 'Order not found.') };
+            var o = res.body.order || res.body, dl = res.body.delivery || {};
+            o.delivery_status = dl.status; o.delivery_arrived_at = dl.arrived_at;
+            return { ok: true, order: o };
+          });
+        }
+      });
     });
   }
   function initAccount() {

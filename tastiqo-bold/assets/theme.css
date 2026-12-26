@@ -833,7 +833,7 @@ html:has(.tb-page--cart, .tb-page--checkout) .tb-floatcart { display: none !impo
 .tb-orderrow { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--c-border); color: var(--c-text); text-decoration: none; }
 .tb-orderrow:last-child { border-bottom: 0; }
 .tb-orderrow__meta { font-size: .82rem; color: var(--c-muted); }
-.tb-pill { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 99px; font-size: .75rem; font-weight: 800; background: var(--c-surface-2); color: var(--c-text); text-transform: capitalize; }
+.tb-pill { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 99px; font-size: .75rem; font-weight: 800; background: var(--c-surface-2); color: var(--c-text); }
 .tb-pill--live { background: color-mix(in srgb, var(--c-success) 16%, transparent); color: var(--c-success); }
 .tb-pill--bad { background: color-mix(in srgb, var(--c-sale) 14%, transparent); color: var(--c-sale); }
 .tb-steps { display: grid; gap: 0; margin: 16px 0; padding: 0; list-style: none; counter-reset: s; }
