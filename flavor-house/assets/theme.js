@@ -862,6 +862,17 @@
   /* -----------------------------------------------
      Order History Page Logic
   ----------------------------------------------- */
+  let ordersOffset = 0;
+  const ordersLimit = 20;
+  let ordersTimer = null;
+  let ordersShown = false;
+  // The newest page keeps itself up to date while an order is in progress.
+  function watchOrders(retry) {
+    clearTimeout(ordersTimer);
+    if (retry && ordersOffset === 0) ordersTimer = setTimeout(() => { if (!document.hidden && ordersOffset === 0) loadOrders(); }, 8000);
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ordersShown && ordersOffset === 0) loadOrders(); });
+
   const ordersPage = document.getElementById('orders-page');
   const ordersNotLoggedIn = document.getElementById('orders-not-logged-in');
 
@@ -873,9 +884,6 @@
       if (ordersNotLoggedIn) ordersNotLoggedIn.style.display = 'block';
     }
   }
-
-  let ordersOffset = 0;
-  const ordersLimit = 20;
 
   async function loadOrders(append) {
     const listEl = document.getElementById('orders-list');
@@ -922,9 +930,13 @@
 
       if (append) {
         listEl.insertAdjacentHTML('beforeend', html);
+      } else if (ordersOffset > 0) {
+        return; // older orders were opened meanwhile
       } else {
         listEl.innerHTML = html;
       }
+      ordersShown = true;
+      watchOrders(data.orders.some((o) => o.status !== 'completed' && o.status !== 'cancelled'));
 
       if (data.orders.length + ordersOffset < data.total) {
         if (paginationEl) paginationEl.style.display = 'block';
@@ -932,6 +944,7 @@
         if (paginationEl) paginationEl.style.display = 'none';
       }
     } catch {
+      if (ordersShown) { watchOrders(!append); return; }
       if (!append) listEl.innerHTML = '<p class="text-muted" style="text-align:center;padding:2rem;">Failed to load orders.</p>';
     }
   }
