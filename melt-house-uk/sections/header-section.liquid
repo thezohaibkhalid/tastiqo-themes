@@ -1,5 +1,5 @@
 {% assign s = theme.settings %}
-{% assign hs_logo = s.logo_image | default: restaurant.logo | default: '' %}
+{% assign hs_logo = s.logo_image | default: restaurant.logo | default: '' %}{% assign hs_logo_sizes = s.logo_width | default: 120 | append: 'px' %}
 {% assign hs_menu_style = s.mobile_menu_style | default: 'drawer' %}
 {% assign hs_tiles = section.settings.map_tile_url | default: '' | strip %}
 {% assign hs_tiles_scheme = hs_tiles | slice: 0, 8 | downcase %}
@@ -12,7 +12,7 @@
 
     <a class="site-logo" href="{{ routes.home | default: '/' }}"{% if request.page_type == 'index' %} aria-current="page"{% endif %}>
       {% if hs_logo != '' %}
-        <img src="{{ hs_logo | escape }}" alt="{{ restaurant.name | escape }}" width="{{ s.logo_width | default: 120 }}" height="40" class="site-logo__img">
+        <img src="{{ hs_logo | image_width: 480 | escape }}" {% assign ps_widths = '160,320,480,640' %}{% assign ps_sizes = hs_logo_sizes %}{% render 'pic-srcset', src: hs_logo, widths: ps_widths, sizes: ps_sizes %} alt="{{ restaurant.name | escape }}" width="{{ s.logo_width | default: 120 }}" height="40" class="site-logo__img">
       {% else %}
         <span class="site-logo__mark">{% render 'icon', name: 'logo', icon_size: 22 %}</span><span class="site-logo__text">{{ restaurant.name | escape }}</span>
       {% endif %}

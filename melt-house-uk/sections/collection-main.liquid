@@ -6,7 +6,7 @@
     <nav class="breadcrumb" aria-label="Breadcrumb"><ol><li><a href="{{ routes.menu | default: '/menu' }}">Menu</a></li><li aria-current="page">{{ collection.title | escape }}</li></ol></nav>
     <h1 class="page-title">{{ collection.title | escape }}</h1>
     {% if collection.description and collection.description != '' %}<p class="lead">{{ collection.description | strip_html | escape }}</p>{% endif %}
-    {% if section.settings.show_banner %}{% render 'category-banner', category: collection, kicker: section.settings.kicker %}{% endif %}
+    {% if section.settings.show_banner %}{% render 'category-banner', category: collection, kicker: section.settings.kicker, eager: true %}{% endif %}
 
     {% if section.settings.show_other and menu_categories.size > 1 %}
     <nav class="chip-nav" aria-label="Other categories">

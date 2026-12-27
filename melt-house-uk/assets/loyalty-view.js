@@ -18,6 +18,12 @@
     u = String(u || "").trim();
     return /^https:\/\//i.test(u) || (/^http:\/\//i.test(u) && location.protocol === "http:") || /^\/[^/\\]/.test(u) ? u : "";
   }
+  // Pictures from the media library come in several widths (go-back internal/imgurl).
+  function sized(u, want) {
+    var m = /^(.*\/accounts\/[0-9a-f-]{36}\/[a-z0-9_-]+\/[0-9a-f-]{36}_([1-9]\d*)x[1-9]\d*a?)\.webp$/.exec(u || "");
+    var w = m && [160, 320, 480, 640, 960, 1280, 1600, 1920].filter(function (n) { return n >= want && n < Number(m[2]); })[0];
+    return w ? m[1] + "_w" + w + ".webp" : u;
+  }
   var PATHS = {
     star: '<path d="m12 3 2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 16.9l-5.4 2.9 1.1-6.1L3.2 9.4l6.1-.8L12 3Z"/>',
     tag: '<path d="M3 11V4a1 1 0 0 1 1-1h7l9.6 9.6a1.4 1.4 0 0 1 0 2l-6 6a1.4 1.4 0 0 1-2 0L3 11Z"/><circle cx="7.5" cy="7.5" r="1.2"/>',
@@ -109,7 +115,7 @@
     var shown = o.showAll ? items : items.slice(0, 8);
     var h = '<section class="lv-sec" id="lv-dishes"><h2>Dishes for points</h2><div class="lv-dishes">' + shown.map(function (it) {
       var src = img(it.image_url), mine = Number((o.reserved || {})[it.id]) || 0, short = it.reward_price - left;
-      var c = '<article class="lv-dish' + (mine ? " is-in" : "") + '"><div class="lv-dish__img">' + (src ? '<img src="' + esc(src) + '" alt="" loading="lazy">' : icon("dish")) + '<span class="lv-pill">' + esc(pts(it.reward_price)) + '</span></div><div class="lv-dish__body"><h3>' + esc(it.name) + "</h3>";
+      var c = '<article class="lv-dish' + (mine ? " is-in" : "") + '"><div class="lv-dish__img">' + (src ? '<img src="' + esc(sized(src, 480)) + '" alt="" loading="lazy">' : icon("dish")) + '<span class="lv-pill">' + esc(pts(it.reward_price)) + '</span></div><div class="lv-dish__body"><h3>' + esc(it.name) + "</h3>";
       if (Number(it.price) > 0) c += '<p class="lv-dish__was">Instead of ' + esc(o.money(it.price)) + "</p>";
       if (!member) return c + "</div></article>";
       if (mine) c += '<div class="lv-step"><button type="button" data-lv="less" data-id="' + esc(it.id) + '" aria-label="Take ' + esc(it.name) + ' out of your order">' + icon("minus") + "</button><span>" + num(mine) + " in your order</span>" +

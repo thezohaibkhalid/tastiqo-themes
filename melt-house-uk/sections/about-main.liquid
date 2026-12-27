@@ -11,7 +11,7 @@
         {% if ab_body != '' %}<div class="prose"><p>{{ ab_body | strip_html | escape | newline_to_br }}</p></div>{% endif %}
         <p class="about__cta"><a class="btn btn--accent" href="{{ routes.menu | default: '/menu' }}">{{ section.settings.cta_label | default: 'See the menu' | escape }}</a> <a class="btn btn--ghost" href="{{ routes.locations | default: '/locations' }}">Find a branch</a></p>
       </div>
-      {% if ab_img != '' %}<div class="about__media"><img src="{{ ab_img | escape }}" alt="{{ section.settings.image_alt | escape }}" width="800" height="600" loading="lazy" decoding="async"></div>{% endif %}
+      {% if ab_img != '' %}<div class="about__media"><img src="{{ ab_img | image_width: 960 | escape }}" {% assign ps_widths = '320,480,640,960,1280,1600' %}{% assign ps_sizes = '(min-width: 1248px) 600px, 100vw' %}{% render 'pic-srcset', src: ab_img, widths: ps_widths, sizes: ps_sizes %} alt="{{ section.settings.image_alt | escape }}" width="800" height="600" loading="lazy" decoding="async"></div>{% endif %}
     </div>
   </div>
 </div>

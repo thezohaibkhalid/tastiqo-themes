@@ -13,7 +13,7 @@
   {%- endfor -%}
 {%- endif -%}
 {%- if ii_src != '' -%}
-  <img src="{{ ii_src | escape }}" alt="{{ alt | default: '' | escape }}" width="{{ ii_w }}" height="{{ ii_w }}" {% if eager %}fetchpriority="high"{% else %}loading="lazy"{% endif %} decoding="async" data-fallback-img{% if item.images.size > 0 %} data-photo-alternates="{{ item.images | json | escape }}"{% endif %}>
+  <img src="{{ ii_src | image_width: ii_w | escape }}" {% if ii_w > 280 %}{% assign ps_widths = '320,480,640,960,1280' %}{% assign ps_sizes = '(min-width: 460px) 420px, 90vw' %}{% render 'pic-srcset', src: ii_src, widths: ps_widths, sizes: ps_sizes %}{% else %}{% assign ps_widths = '160,320,480' %}{% assign ps_sizes = '(min-width: 400px) 124px, 108px' %}{% render 'pic-srcset', src: ii_src, widths: ps_widths, sizes: ps_sizes %}{% endif %} alt="{{ alt | default: '' | escape }}" width="{{ ii_w }}" height="{{ ii_w }}" {% if eager %}fetchpriority="high"{% else %}loading="lazy"{% endif %} decoding="async" data-fallback-img{% if item.images.size > 0 %} data-photo-alternates="{{ item.images | json | escape }}"{% endif %}>
 {%- else -%}
   <span class="img-fallback" aria-hidden="true">{% render 'icon', name: 'logo', icon_size: 40 %}</span>
 {%- endif -%}
