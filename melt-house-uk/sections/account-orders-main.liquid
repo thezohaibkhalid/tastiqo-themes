@@ -6,7 +6,7 @@
     <div class="acct__main">
       <h1 class="page-title" tabindex="-1">{{ section.settings.heading | default: 'My Orders' | escape }}</h1>
       <noscript><p class="notice">Your order history needs JavaScript. Please turn it on to continue.</p></noscript>
-      <div data-orders-root><p class="muted" role="status">Loading your orders…</p></div>
+      <div data-orders-root>{% render 'account-loading', kind: 'orders' %}</div>
     </div>
   </div>
 </div>

@@ -8,8 +8,12 @@
       <h1 class="page-title" id="rewards-title" data-mh-when-signed hidden>{{ loyalty.name | default: 'Loyalty' | escape }}</h1>
       <div data-mh-rewards-body>
         {% if loyalty.enabled %}
-        <p class="muted" data-mh-rewards-gate>Sign in to see your rewards.</p>
-        <button type="button" class="btn btn--primary" data-mh-rewards-gate data-open-sign-in>Sign in</button>
+        <noscript><p class="notice">Your rewards need JavaScript. Please turn it on to continue.</p></noscript>
+        {% render 'account-loading', kind: 'rewards' %}
+        <div data-mh-rewards-gate hidden>
+          <p class="muted">Sign in to see your rewards.</p>
+          <button type="button" class="btn btn--primary" data-open-sign-in>Sign in</button>
+        </div>
         {% else %}
         <p>Rewards are not switched on for this restaurant yet.</p>
         <a class="btn btn--primary" href="{{ routes.menu | default: '/menu' }}">See the menu</a>

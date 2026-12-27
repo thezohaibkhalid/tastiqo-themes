@@ -7,7 +7,7 @@
       <h1 class="page-title" tabindex="-1">{{ section.settings.heading | default: 'My Profile' | escape }}</h1>
       <noscript><p class="notice">Your account needs JavaScript. Please turn it on to continue.</p></noscript>
       <div class="account-grid" data-account-root>
-        <p class="muted" role="status">Loading your account…</p>
+        {% render 'account-loading', kind: 'profile' %}
       </div>
     </div>
   </div>
