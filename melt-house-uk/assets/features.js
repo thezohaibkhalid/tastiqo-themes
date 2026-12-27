@@ -63,7 +63,7 @@
     $$("[data-mh-when-out]").forEach(function (el) { el.hidden = signed; });
     var ses = session();
     var name = ses && ses.customer && (ses.customer.full_name || ses.customer.name);
-    $$("[data-account-label]").forEach(function (el) { el.textContent = signed && name ? name : "Sign in"; });
+    $$("[data-account-label]").forEach(function (el) { el.textContent = signed ? String(name || "").trim().split(/\s+/)[0] || "Account" : "Sign in"; });
     $$("[data-account-link]").forEach(function (el) {
       el.classList.toggle("is-in", signed);
       el.setAttribute("aria-expanded", "false");
@@ -198,13 +198,28 @@
     var root = $("[data-mh-rewards]");
     if (!root || root.getAttribute("data-enabled") !== "1") return;
     var body = $("[data-mh-rewards-body]", root);
-    if (!token()) return;
+    var waiting = $("[data-skeleton]", body), gate = $("[data-mh-rewards-gate]", body);
+    function signIn() {
+      if (gate) { gate.hidden = false; body.replaceChildren(gate); }
+    }
+    if (!token()) { signIn(); return; }
+    function mine(again) {
+      return fetch("/api/storefront/rewards/me", { headers: authHeaders(), credentials: "same-origin" }).then(function (r) {
+        if (r.status === 401 && !again) return refreshSession().then(function (t) { return t ? mine(true) : { ok: false, out: true }; });
+        return r.json().then(function (b) { return { ok: r.ok, out: r.status === 401, body: b }; });
+      });
+    }
+    function failed() {
+      body.innerHTML = "<p class=\"notice notice--error\">We couldn't load your rewards. <button type=\"button\" class=\"link-btn\" data-mh-rewards-retry>Try again</button></p>";
+    }
     function load() {
       Promise.all([
-        fetch("/api/storefront/rewards/me", { headers: authHeaders(), credentials: "same-origin" }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); }),
+        mine(),
         fetch("/api/storefront/rewards/catalog", { credentials: "same-origin" }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
       ]).then(function (pair) {
-        var me = pair[0].ok ? pair[0].body : null;
+        if (pair[0].out) { signIn(); return; }
+        if (!pair[0].ok) { failed(); return; }
+        var me = pair[0].body;
         var cat = pair[1].ok ? pair[1].body : null;
         if (!me || !me.member) {
           body.innerHTML = "<p>Join rewards to collect points on orders and spend them here.</p><button type=\"button\" class=\"btn btn--primary\" data-mh-join>Join rewards</button><p class=\"form-error\" data-mh-reward-note></p>";
@@ -221,9 +236,10 @@
         body.innerHTML = "<p class=\"lead\">You have " + esc(balance || 0) + "</p><p class=\"muted\">Buy a dish with points, or use points as money off at checkout.</p>" +
           (shop ? "<h2>Rewards</h2><div class=\"reward-shop\">" + shop + "</div>" : "<p class=\"muted\">No dishes are in the rewards shop yet. You can still use points at checkout.</p>") +
           "<p class=\"muted\" data-mh-reward-note></p>";
-      }).catch(function () {});
+      }).catch(failed);
     }
     body.addEventListener("click", function (e) {
+      if (e.target.closest && e.target.closest("[data-mh-rewards-retry]")) { if (waiting) body.replaceChildren(waiting); load(); return; }
       var join = e.target.closest && e.target.closest("[data-mh-join]");
       if (join) {
         join.disabled = true;
@@ -467,7 +483,7 @@
         cards[1].scrollIntoView({ block: "start" });
         clearInterval(timer);
       }
-      if (tries > 20) clearInterval(timer);
+      if (tries > 150) clearInterval(timer);
     }, 200);
   }
 
@@ -794,7 +810,7 @@
     tick();
   }
 
-  function start() { showSignedIn(); afterSignIn(); book(); rewards(); checkoutPoints(); bookingsMine(); gifts(); signInDialog(); accountMenu(); markAddresses(); orderTracker(); ordersList(); }
+  function start() { showSignedIn(); afterSignIn(); book(); rewards(); checkoutPoints(); bookingsMine(); gifts(); signInDialog(); accountMenu(); markAddresses(); orderTracker(); ordersList(); window.addEventListener("hashchange", markAddresses); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();

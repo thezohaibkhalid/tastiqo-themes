@@ -1,0 +1,21 @@
+{% comment %}Placeholder shown while an account page loads. It takes about the space of the real content, so the footer stays below it.{% endcomment %}
+<noscript><style>.sk { display: none; }</style></noscript>
+<div class="sk" data-skeleton>
+  <p class="visually-hidden" role="status">Loading…</p>
+  <div class="sk__list" aria-hidden="true">
+    {% if kind == 'orders' %}
+      {% for i in (1..5) %}
+      <div class="sk-card sk-card--order"><div class="sk-row"><i class="sk-line w-30"></i><i class="sk-line sk-line--pill"></i></div><i class="sk-line w-50"></i><div class="sk-row"><i class="sk-line w-20"></i><i class="sk-line w-20"></i></div></div>
+      {% endfor %}
+    {% elsif kind == 'order' %}
+      <div class="sk-card"><div class="sk-row"><i class="sk-line sk-line--title w-40"></i><i class="sk-line sk-line--pill"></i></div><div class="sk-steps"><i class="sk-line"></i><i class="sk-line"></i><i class="sk-line"></i><i class="sk-line"></i><i class="sk-line"></i></div></div>
+      <div class="sk-card"><i class="sk-line sk-line--title w-30"></i><i class="sk-line w-60"></i><i class="sk-line w-50"></i><i class="sk-line w-40"></i><i class="sk-line w-50"></i><i class="sk-line w-60"></i><i class="sk-line sk-line--btn"></i></div>
+      <div class="sk-card"><i class="sk-line sk-line--title w-20"></i><div class="sk-row"><i class="sk-line w-50"></i><i class="sk-line w-15"></i></div><div class="sk-row"><i class="sk-line w-30"></i><i class="sk-line w-15"></i></div><div class="sk-row"><i class="sk-line w-30"></i><i class="sk-line w-15"></i></div><div class="sk-row"><i class="sk-line w-20"></i><i class="sk-line w-20"></i></div><i class="sk-line sk-line--btn"></i></div>
+    {% elsif kind == 'rewards' %}
+      <div class="sk-card"><i class="sk-line sk-line--title w-30"></i><i class="sk-line w-70"></i><i class="sk-line w-50"></i></div>
+    {% else %}
+      <div class="sk-card"><i class="sk-line sk-line--title w-30"></i><i class="sk-line w-50"></i><i class="sk-line w-60"></i><i class="sk-line w-50"></i><i class="sk-line sk-line--btn"></i><hr><i class="sk-line sk-line--btn w-40"></i></div>
+      <div class="sk-card"><i class="sk-line sk-line--title w-40"></i><i class="sk-line w-20"></i><i class="sk-line w-70"></i><i class="sk-line w-40"></i><hr><i class="sk-line w-20"></i><i class="sk-line w-70"></i><i class="sk-line w-40"></i></div>
+    {% endif %}
+  </div>
+</div>
