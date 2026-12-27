@@ -238,7 +238,7 @@
     if (co) {
       var intent = {};
       try { intent = JSON.parse(sessionStorage.getItem('tb_pricing_intent') || '{}') || {}; } catch (x) { intent = {}; }
-      var quote = null, quoteT = null, quoteSeq = 0, quoteBroken = false;
+      var quote = null, quoteT = null, quoteBroken = false, quoteSig = '', quoteWait = null;
       var promoBox = $('[data-tb-co-promo]', co), rwBox = $('[data-tb-co-rewards]', co), adjBox = $('[data-tb-co-adjustments]', co);
       var earnEl = $('[data-tb-co-earn]', co), allergyBox = $('[data-tb-co-allergy]', co);
       function saveIntent() { try { sessionStorage.setItem('tb_pricing_intent', JSON.stringify(intent)); } catch (x) {} }
@@ -249,34 +249,49 @@
           return { product_id: i.id, quantity: i.qty, modifier_ids: (i.mods || []).map(function (m) { return m.id; }) };
         });
       }
+      function quoteBody() {
+        var a = TB.area(), body = { branch_id: DATA.branch.id, order_type: TB.mode(), items: cartItems(), pricing: intent };
+        if (TB.mode() === 'delivery' && a) body.delivery_area_id = a.id;
+        return body;
+      }
+      function sigOf(body) { return JSON.stringify(body) + (Auth.token() ? '#in' : ''); }
+      // The exact total from the server for what is on screen now (null when
+      // it cannot say). `force` asks again even if nothing changed here.
+      function fetchQuote(force) {
+        clearTimeout(quoteT);
+        if (quoteBroken || !TB.Cart.count() || TB.Cart.blocked() || !DATA.branch || !DATA.branch.id) { quote = null; quoteSig = ''; return Promise.resolve(null); }
+        var body = quoteBody(), sig = sigOf(body);
+        if (!force && sig === quoteSig && (quote || quoteWait)) return quoteWait || Promise.resolve(quote);
+        quoteSig = sig; quote = null;
+        var mine = Promise.race([api('POST', '/api/storefront/checkout/quote', body), new Promise(function (_, no) { setTimeout(no, 8000); })]).then(function (r) {
+          if (quoteWait === mine) quoteWait = null;
+          if (sig !== quoteSig) return null;
+          if (r.status === 404 || r.status === 405) quoteBroken = true;
+          quote = r.ok && r.body && typeof r.body.total === 'number' ? r.body : null;
+          if (!r.ok && promoBox && intent.discount_code) promoMsg(TB.errText(r, 'That code could not be checked.'), 'bad');
+          paintQuote();
+          return quote;
+        }, function () { if (quoteWait === mine) quoteWait = null; return null; });
+        return (quoteWait = mine);
+      }
       function requestQuote() {
         clearTimeout(quoteT);
-        if (quoteBroken || !TB.Cart.count() || !DATA.branch || !DATA.branch.id) return;
-        if (!(promoBox || rwBox || earnEl || TB.Cart.items.some(function (i) { return i.bundle; }))) return;
-        quoteT = setTimeout(function () {
-          var my = ++quoteSeq, a = TB.area();
-          var body = { branch_id: DATA.branch.id, order_type: TB.mode(), items: cartItems(), pricing: intent };
-          if (TB.mode() === 'delivery' && a) body.delivery_area_id = a.id;
-          api('POST', '/api/storefront/checkout/quote', body).then(function (r) {
-            if (my !== quoteSeq) return;
-            if (r.status === 404 || r.status === 405) { quoteBroken = true; quote = null; paintQuote(); return; }
-            quote = r.ok ? r.body : null;
-            if (!r.ok && promoBox && intent.discount_code) promoMsg(TB.errText(r, 'That code could not be checked.'), 'bad');
-            paintQuote();
-          }).catch(function () {});
-        }, 350);
+        if (quote && DATA.branch && quoteSig === sigOf(quoteBody())) { paintQuote(); return; }
+        quote = null; paintQuote();
+        quoteT = setTimeout(fetchQuote, 350);
       }
+      TB.checkoutQuote = fetchQuote;
       function promoMsg(m, tone) { var el = $('[data-tb-promo-msg]', promoBox); if (el) { el.textContent = m || ''; el.className = 'tb-co-promo__msg' + (tone ? ' is-' + tone : ''); } }
       function paintQuote() {
         if (adjBox) {
-          var rows = quote && quote.adjustments ? quote.adjustments.filter(function (a) { return Number(a.amount) !== 0 && a.kind !== 'charge'; }) : [];
+          var rows = quote && quote.adjustments ? quote.adjustments.filter(function (a) { return Number(a.amount) !== 0 && a.kind !== 'charge' && a.stage !== 'bundle'; }) : [];
+          var tax = quote && !quote.prices_include_tax ? Number(quote.tax_amount) || 0 : 0;
           adjBox.innerHTML = rows.map(function (a) {
             return '<div class="tb-sumrow tb-sumrow--adj tb-sumrow--' + esc(a.stage) + '"><span>' + esc(a.label || a.code || 'Discount') + '</span><span>' + (Number(a.amount) < 0 ? '−' : '') + major(Math.abs(a.amount)) + '</span></div>';
-          }).join('');
+          }).join('') + (tax ? '<div class="tb-sumrow"><span>Tax</span><span>' + major(tax) + '</span></div>' : '');
         }
-        if (quote && typeof quote.total === 'number') {
-          var due = typeof quote.amount_due === 'number' ? quote.amount_due : quote.total;
-          $('[data-tb-co-total]', co).textContent = major(due);
+        if (quote) {
+          TB.showTotal(quote);
           if (typeof quote.delivery_fee === 'number' && TB.mode() === 'delivery') $('[data-tb-co-fee]', co).textContent = quote.delivery_fee ? major(quote.delivery_fee) : 'Free';
         }
         if (promoBox) {

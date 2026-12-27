@@ -243,15 +243,16 @@
   var CART_KEY = 'tb_cart_v1';
   var Cart = {
     items: store.get(CART_KEY, []),
-    save: function () { store.set(CART_KEY, this.items); renderCart(); },
+    save: function () { store.set(CART_KEY, this.items); if (DATA.branch && !cartSync) store.set('tb_cart_branch', DATA.branch.id); renderCart(); },
     count: function () { return this.items.reduce(function (n, i) { return n + i.qty; }, 0); },
-    subtotal: function () { return this.items.reduce(function (n, i) { return n + i.unit * i.qty; }, 0); },
+    subtotal: function () { return this.items.reduce(function (n, i) { return n + (i.issue ? 0 : i.unit * i.qty); }, 0); },
+    blocked: function () { return this.items.some(function (i) { return i.issue; }); },
     add: function (line) {
       var key = line.bundle
         ? 'bundle:' + line.bundle.bundle_id + '|' + line.bundle.choices.map(function (c) { return c.group_id + '=' + c.product_id; }).join(',')
         : line.id + '|' + (line.mods || []).map(function (m) { return m.id; }).sort().join(',') + '|' + (line.notes || '');
       var ex = this.items.filter(function (i) { return i.key === key; })[0];
-      if (ex) ex.qty = Math.min(99, ex.qty + line.qty); else { line.key = key; this.items.push(line); }
+      if (ex) { ex.qty = Math.min(99, ex.qty + line.qty); ex.unit = line.unit; delete ex.issue; delete ex.was; } else { line.key = key; this.items.push(line); }
       this.save();
     },
     setQty: function (key, qty) {
@@ -262,14 +263,73 @@
   };
   if (!Array.isArray(Cart.items)) Cart.items = [];
 
+  /* Prices in the cart are the ones at the time a dish was added. Read them
+     again from the menu of the branch on this page: after a branch switch,
+     on the checkout, and when the server says the total changed. */
+  var cartSync = null;
+  function syncCart() {
+    if (cartSync) return cartSync;
+    if (EDITOR || !Cart.count() || !DATA.branch || !DATA.branch.id) return Promise.resolve(false);
+    cartSync = fetch('/api/storefront/context', { credentials: 'same-origin', cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (c) {
+      if (!c || !c.branch || c.branch.id !== DATA.branch.id || !Array.isArray(c.menu_categories)) return false;
+      var dishes = {}, deals = {}, where = DATA.branch.name || 'this branch';
+      c.menu_categories.forEach(function (cat) { (cat.items || []).forEach(function (it) { if (!dishes[it.id]) dishes[it.id] = it; }); });
+      (c.bundles || []).forEach(function (b) { deals[b.id] = b; });
+      function extras(dish, ids) { // null = the choices are not valid any more
+        var sum = 0, found = 0, bad = false;
+        (dish.modifier_groups || []).forEach(function (g) {
+          var n = 0;
+          (g.options || []).forEach(function (o) { if (ids.indexOf(o.id) >= 0) { n++; found++; sum += Number(o.price_delta) || 0; } });
+          var min = Math.max(Number(g.min) || 0, g.required ? 1 : 0), max = Number(g.max) || 0;
+          if (n < min || (max > 0 && n > max)) bad = true;
+        });
+        return bad || found !== ids.length ? null : sum;
+      }
+      function sold(dish) { return dish && dish.isAvailable !== false && !dish.isSoldOut; }
+      function price(i) {
+        var unit, x;
+        if (!i.bundle) {
+          var dish = dishes[i.id];
+          if (!dish) return { issue: 'Not on the menu at ' + where + '. Please remove it.' };
+          if (!sold(dish)) return { issue: 'Not available right now. Please remove it.' };
+          x = extras(dish, (i.mods || []).map(function (m) { return m.id; }));
+          return x === null ? { issue: 'The options have changed. Please remove it and add it again.' } : { unit: (Number(dish.price) || 0) + x };
+        }
+        var deal = deals[i.bundle.bundle_id], ok = !!deal;
+        if (ok) {
+          unit = Number(deal.price) || 0;
+          (i.bundle.choices || []).forEach(function (ch) {
+            var g = (deal.groups || []).filter(function (y) { return y.id === ch.group_id; })[0];
+            var o = g && (g.options || []).filter(function (y) { return y.product_id === ch.product_id; })[0];
+            x = o && sold(dishes[ch.product_id]) ? extras(dishes[ch.product_id], ch.modifier_ids || []) : null;
+            if (x === null) ok = false; else unit += (Number(o.upcharge) || 0) + x;
+          });
+        }
+        return ok ? { unit: unit } : { issue: 'This deal is not available at ' + where + ' right now. Please remove it.' };
+      }
+      var before = Cart.subtotal();
+      Cart.items.forEach(function (i) {
+        var now = price(i);
+        if (now.issue) { i.issue = now.issue; delete i.was; return; }
+        delete i.issue;
+        if (now.unit !== i.unit) { i.was = i.unit; i.unit = now.unit; }
+      });
+      store.set('tb_cart_branch', DATA.branch.id);
+      cartSync = null; Cart.save();
+      return Cart.subtotal() !== before;
+    }).catch(function () { return false; }).then(function (changed) { cartSync = null; return changed; });
+    return cartSync;
+  }
+
   function lineHTML(i, small) {
     var mods = (i.mods || []).map(function (m) { return esc(m.label); }).join(', ');
     return '<div class="tb-line">' +
       (i.image ? '<img class="tb-line__img" src="' + esc(i.image) + '" alt="" width="56" height="56" loading="lazy">' : '<span class="tb-line__img tb-line__img--art" aria-hidden="true"><svg class="tq-art" viewBox="0 0 64 64"><g class="tq-art__line"><path d="M6 34h52M9 34a23 20 0 0 0 46 0M24 56h16"/><path d="M24 25c-3-4 3-6 0-10M32 25c-3-4 3-6 0-10M40 25c-3-4 3-6 0-10"/></g></svg></span>') +
       '<div><div class="tb-line__name">' + esc(i.name) + '</div>' +
       (mods ? '<div class="tb-line__mods">' + mods + '</div>' : '') +
-      (i.notes ? '<div class="tb-line__mods">“' + esc(i.notes) + '”</div>' : '') + '</div>' +
-      '<div class="tb-line__side"><span class="tb-line__price">' + money(i.unit * i.qty) + '</span>' +
+      (i.notes ? '<div class="tb-line__mods">“' + esc(i.notes) + '”</div>' : '') +
+      (i.issue ? '<div class="tb-error">' + esc(i.issue) + '</div>' : (i.was != null && i.was !== i.unit ? '<div class="tb-fine">Price updated from ' + money(i.was) + ' to ' + money(i.unit) + ' each.</div>' : '')) + '</div>' +
+      '<div class="tb-line__side"><span class="tb-line__price">' + (i.issue ? '—' : money(i.unit * i.qty)) + '</span>' +
       '<div class="tb-qty tb-qty--sm"><button type="button" class="tb-qty__btn" data-tb-line="' + esc(i.key) + '" data-d="-1" aria-label="One less ' + esc(i.name) + '"><svg class="tb-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>' +
       '<span class="tb-qty__val" aria-label="Quantity">' + i.qty + '</span>' +
       '<button type="button" class="tb-qty__btn" data-tb-line="' + esc(i.key) + '" data-d="1" aria-label="One more ' + esc(i.name) + '"><svg class="tb-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div></div></div>';
@@ -671,6 +731,15 @@
   /* ── Checkout ────────────────────────────────────────────────── */
   var checkoutHooks = [], orderExtras = [];
   var co = $('[data-tb-checkout]'), coAddresses = [], coAddrId = store.get('tb_addr_id', null), coGeo = null, placing = false;
+  // The total on screen: what the customer pays now, and the order total sent
+  // with the order. The server refuses an order that would cost anything else.
+  var coDue = 0, coTotal = 0;
+  function showTotal(q) {
+    coTotal = Math.round(q.total * MINOR);
+    coDue = Math.round((typeof q.amount_due === 'number' ? q.amount_due : q.total) * MINOR);
+    var el = $('[data-tb-co-total]', co); el.textContent = money(coDue);
+    var label = el.previousElementSibling; if (label) label.textContent = 'Total';
+  }
   function renderCheckout() {
     if (!co) return;
     var n = Cart.count(), sub = Cart.subtotal();
@@ -682,7 +751,9 @@
     var fee = mode === 'delivery' && area ? (Number(area.fee) || 0) : 0;
     $('[data-tb-co-feerow]', co).hidden = mode !== 'delivery';
     $('[data-tb-co-fee]', co).textContent = area ? (fee ? money(fee) : 'Free') : 'Choose your area';
-    $('[data-tb-co-total]', co).textContent = money(sub + fee);
+    coDue = coTotal = sub + fee;
+    $('[data-tb-co-total]', co).textContent = money(coDue);
+    var totalLabel = $('[data-tb-co-total]', co).previousElementSibling; if (totalLabel) totalLabel.textContent = 'Estimated total';
     var minEl = $('[data-tb-co-minorder]', co), min = mode === 'delivery' && area ? Number(area.min) || 0 : 0;
     minEl.hidden = !(min && sub < min);
     if (min && sub < min) minEl.textContent = 'Minimum order for delivery to ' + area.name + ' is ' + money(min) + '. Add ' + money(min - sub) + ' more.';
@@ -748,6 +819,7 @@
       if (placing) return;
       err.hidden = true;
       if (!Cart.count()) return fail('Your cart is empty.');
+      if (Cart.blocked()) return fail('Some items are not available any more. Please remove them first.');
       if (!Auth.token()) { var lf = $('[data-tb-co-auth] input', co); if (lf) lf.focus(); return fail('Please sign in with your email first (step 3).'); }
       var branchId = DATA.branch && DATA.branch.id;
       if (!branchId) { openLocation(); return fail('Please choose a branch.'); }
@@ -757,11 +829,14 @@
         if (area.min && Cart.subtotal() < area.min) return fail('Add a little more to reach the delivery minimum.');
       }
       placing = true; btn.disabled = true;
+      var seen = coDue;
       var phoneEl = $('[data-tb-co-phone]', co), phone = phoneEl ? phoneEl.value.trim() : '', c = Auth.customer() || {};
       var pre = phone && phone !== c.phone ? api('PUT', AUTH + '/me', { full_name: c.full_name || '', phone: phone }) : Promise.resolve(null);
       var key = store.get('tb_idem', null) || ('tb-' + Date.now() + '-' + Math.random().toString(36).slice(2));
       store.set('tb_idem', key);
-      pre.then(function () {
+      pre.then(function () { return cartSync; }).then(function () { return TBx.checkoutQuote ? TBx.checkoutQuote() : null; }).then(function () {
+        if (Cart.blocked()) { fail('Some items are not available any more. Please remove them first.'); return null; }
+        if (coDue !== seen) { fail('The total for this order is ' + money(coDue) + '. Please check it and press Place order again.'); return null; }
         var notes = $('[data-tb-co-notes]', co).value.trim();
         var body = {
           branch_id: branchId, order_type: mode, payment_method: 'cash',
@@ -774,8 +849,17 @@
         };
         // Feature extras (allergy declaration, promo code, rewards, delivery pin) from features.js.
         orderExtras.forEach(function (fn) { try { var x = fn(body); if (x) for (var k in x) body[k] = x[k]; } catch (e) {} });
+        body.expected_total = coTotal / MINOR;
         return api('POST', '/api/storefront/orders', body, { 'Idempotency-Key': key });
       }).then(function (res) {
+        if (!res) return;
+        if (res.status === 409 && res.body && res.body.error_code === 'price_changed') {
+          // Nothing was ordered. Show today's prices and total, then ask again.
+          return syncCart().then(function () { return TBx.checkoutQuote ? TBx.checkoutQuote(true) : null; }).then(function (q) {
+            if (!q && typeof res.body.total === 'number') showTotal(res.body);
+            fail(errText(res, 'The total changed. Please check it and place your order again.'));
+          });
+        }
         if (!res.ok) return fail(errText(res, 'Could not place your order. Please try again.'));
         store.del('tb_idem'); Cart.clear();
         location.href = '/account/orders/' + encodeURIComponent(res.body.id) + '?placed=1';
@@ -1023,11 +1107,13 @@
   TBx.addOrderExtra = function (fn) { orderExtras.push(fn); };
   TBx.mode = function () { return mode; }; TBx.area = function () { return area; };
   TBx.applyPinArea = applyPinArea; TBx.renderCart = renderCart; TBx.initLogin = initLogin;
+  TBx.showTotal = showTotal;
   TBx.ready = true;
   d.dispatchEvent(new CustomEvent('tb:ready'));
 
   /* ── Boot ────────────────────────────────────────────────────── */
   renderMode(); renderCart();
+  if (Cart.count() && DATA.branch && (co || store.get('tb_cart_branch', null) !== DATA.branch.id)) syncCart();
   initLogin(d); initAccount(); initOrders(); initOrder(); initTrackForm();
   if (co && Auth.token()) loadAddresses();
   if (DATA.ask_location && !EDITOR) {
