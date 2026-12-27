@@ -1,8 +1,8 @@
 {% assign ab_count = 0 %}
 {% for block in section.blocks %}{% if block.settings.text != '' %}{% assign ab_count = ab_count | plus: 1 %}{% endif %}{% endfor %}
 {% if section.settings.enabled != false and ab_count > 0 %}
-{% capture ab_bg %}{% render 'css-color', value: section.settings.background, fallback: '#B91C2B' %}{% endcapture %}
-{% capture ab_fg %}{% render 'css-color', value: section.settings.text_color, fallback: '#FFFFFF' %}{% endcapture %}
+{% capture ab_bg %}{% render 'css-color', value: section.settings.background, fallback: 'var(--color-accent)' %}{% endcapture %}
+{% capture ab_fg %}{% render 'css-color', value: section.settings.text_color, fallback: 'var(--on-accent)' %}{% endcapture %}
 <div class="announcement" style="--ann-bg:{{ ab_bg | strip }};--ann-fg:{{ ab_fg | strip }}" data-section-id="{{ section.id | escape }}" data-section-type="{{ section.type | escape }}" role="region" aria-label="Announcements">
   <ul class="announcement__list">
     {% for block in section.blocks %}
@@ -25,8 +25,8 @@
   "name": "Announcement bar",
   "settings": [
     { "type": "checkbox", "id": "enabled", "label": "Show announcement bar", "default": true },
-    { "type": "color", "id": "background", "label": "Background", "default": "#B91C2B" },
-    { "type": "color", "id": "text_color", "label": "Text", "default": "#FFFFFF" }
+    { "type": "color", "id": "background", "label": "Background", "info": "Leave empty to use your theme colours.", "default": "" },
+    { "type": "color", "id": "text_color", "label": "Text", "info": "Leave empty to use your theme colours.", "default": "" }
   ],
   "blocks": [
     {

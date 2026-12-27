@@ -10,14 +10,14 @@
   {
     "name": "Colours",
     "settings": [
-      { "type": "color", "id": "color_primary", "label": "Primary (header, buttons)", "default": "#48271C" },
-      { "type": "color", "id": "color_secondary", "label": "Secondary (soft highlight)", "default": "#FDF1DC" },
-      { "type": "color", "id": "color_accent", "label": "Accent (checkout and add buttons)", "default": "#EAA221" },
-      { "type": "color", "id": "color_background", "label": "Page background", "default": "#F3F4F6" },
+      { "type": "color", "id": "color_primary", "label": "Primary (header, buttons)", "default": "#101D63" },
+      { "type": "color", "id": "color_secondary", "label": "Secondary (soft highlight)", "default": "#FFF8EC" },
+      { "type": "color", "id": "color_accent", "label": "Accent (checkout and add buttons)", "default": "#FFA62B" },
+      { "type": "color", "id": "color_background", "label": "Page background", "default": "#F8F9FA" },
       { "type": "color", "id": "color_surface", "label": "Cards and panels", "default": "#FFFFFF" },
-      { "type": "color", "id": "color_text", "label": "Text", "default": "#24282B" },
-      { "type": "color", "id": "color_text_muted", "label": "Muted text", "default": "#555B62" },
-      { "type": "color", "id": "color_border", "label": "Borders", "default": "#D9DCE1" },
+      { "type": "color", "id": "color_text", "label": "Text", "default": "#18213B" },
+      { "type": "color", "id": "color_text_muted", "label": "Muted text", "default": "#626B7E" },
+      { "type": "color", "id": "color_border", "label": "Borders", "default": "#E2E6EE" },
       { "type": "color", "id": "color_success", "label": "Success", "default": "#176543" },
       { "type": "color", "id": "color_warning", "label": "Warning", "default": "#80530E" },
       { "type": "color", "id": "color_error", "label": "Error", "default": "#A71D2A" }
