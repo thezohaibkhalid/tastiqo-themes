@@ -449,6 +449,7 @@
       obtained_at: Date.now()
     };
     localStorage.setItem(sessionKey(), JSON.stringify(ses));
+    window.authPending.clear();
     return ses;
   }
 
@@ -461,9 +462,67 @@
     var nameHeld = "";
     function open() {
       if (typeof dlg.showModal === "function" && !dlg.open) dlg.showModal();
+      var waiting = window.authPending.get();
+      if (waiting) { window.authPending.dismiss(false); showCode(waiting); } else showForm();
+    }
+    function showForm() {
       form.hidden = false;
       codeForm.hidden = true;
+      dlg.removeAttribute("data-keep-open");
+      if (!form.elements.name.value) form.elements.name.value = nameHeld;
+      if (!form.elements.email.value) form.elements.email.value = emailHeld;
     }
+    // While a code is on its way, a stray tap outside must not close the pop-up.
+    function showCode(waiting) {
+      emailHeld = waiting.email;
+      nameHeld = waiting.name || nameHeld;
+      dlg.querySelector("[data-sign-in-email]").textContent = emailHeld;
+      form.hidden = true;
+      codeForm.hidden = false;
+      dlg.setAttribute("data-keep-open", "");
+      countDown();
+      codeForm.elements.otp.focus();
+    }
+    var resend = dlg.querySelector("[data-sign-in-resend]");
+    var resendTimer = null;
+    function countDown() {
+      if (!resend) return;
+      clearInterval(resendTimer);
+      function tick() {
+        var waiting = window.authPending.get();
+        var left = waiting ? Math.ceil((waiting.resendAt - Date.now()) / 1000) : 0;
+        resend.disabled = left > 0;
+        resend.textContent = left > 0 ? "Resend code in " + left + "s" : "Resend code";
+        if (left <= 0) clearInterval(resendTimer);
+      }
+      resendTimer = setInterval(tick, 1000);
+      tick();
+    }
+    if (resend) resend.addEventListener("click", function () {
+      var err = dlg.querySelector("[data-sign-in-code-error]");
+      err.textContent = "";
+      resend.disabled = true;
+      fetch("/api/storefront/customer/auth/resend-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ email: emailHeld })
+      }).then(function (r) {
+        if (!r.ok) throw new Error("resend");
+        window.authPending.set({ email: emailHeld, name: nameHeld });
+        countDown();
+      }).catch(function () { resend.disabled = false; err.textContent = "We could not send a new code. Please try again shortly."; });
+    });
+    // Bring the code screen back after a reload or a trip to the email app, unless the customer closed it themselves.
+    // The sign-in page and checkout show their own code step.
+    function restore() {
+      var waiting = window.authPending.get();
+      if (!waiting || waiting.dismissed || dlg.open || token() || document.visibilityState !== "visible") return;
+      if (/^\/(checkout|account)(\/|$)/.test(location.pathname)) return;
+      open();
+    }
+    document.addEventListener("visibilitychange", restore);
+    window.addEventListener("pageshow", restore);
     function close() { if (dlg.open) dlg.close(); }
     $$("[data-open-sign-in], [data-account-link]").forEach(function (el) {
       el.addEventListener("click", function (e) {
@@ -473,10 +532,10 @@
       });
     });
     dlg.querySelectorAll("[data-close-dialog]").forEach(function (btn) {
-      btn.addEventListener("click", close);
+      btn.addEventListener("click", function () { window.authPending.dismiss(true); close(); });
     });
     var back = dlg.querySelector("[data-sign-in-back]");
-    if (back) back.addEventListener("click", function () { codeForm.hidden = true; form.hidden = false; });
+    if (back) back.addEventListener("click", function () { window.authPending.clear(); showForm(); });
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       var err = dlg.querySelector("[data-sign-in-error]");
@@ -495,10 +554,8 @@
         .then(function (res) {
           btn.disabled = false;
           if (!res.ok) { err.textContent = (res.body && res.body.error) || "We could not send the code."; return; }
-          dlg.querySelector("[data-sign-in-email]").textContent = emailHeld;
-          form.hidden = true;
-          codeForm.hidden = false;
-          codeForm.elements.otp.focus();
+          window.authPending.set({ email: emailHeld, name: nameHeld });
+          showCode({ email: emailHeld, name: nameHeld });
         }).catch(function () { btn.disabled = false; err.textContent = "We could not send the code."; });
     });
     codeForm.addEventListener("submit", function (e) {
