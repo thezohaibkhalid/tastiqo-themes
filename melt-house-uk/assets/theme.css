@@ -658,6 +658,8 @@ body:has(.lv-go) .cart-bar { display: none; }
 .gift-block__art::before, .gift-block__art::after { content: ""; position: absolute; z-index: -1; aspect-ratio: 1; border-radius: 50%; border: 1.5px solid currentColor; opacity: .16; }
 .gift-block__art::before { width: 78%; right: -30%; top: -46%; }
 .gift-block__art::after { width: 104%; right: -44%; top: -64%; }
+.gift-block__art.has-img, .gift-block__art.has-art { background-size: cover; background-position: center; }
+.gift-block__art.has-img::before, .gift-block__art.has-img::after, .gift-block__art.has-art::before, .gift-block__art.has-art::after { display: none; }
 .gift-block__art span:first-child { font-weight: 600; }
 .gift-block__art span:last-child { font-size: clamp(1.25rem, 5vw, 1.625rem); font-weight: 700; line-height: 1.2; }
 .gift-block__text { display: grid; gap: 12px; align-content: center; justify-items: start; }
