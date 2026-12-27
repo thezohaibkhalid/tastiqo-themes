@@ -1,0 +1,109 @@
+/* Loyalty page (loyalty-view.js). Used by the theme and by the platform's
+   /rewards page; colours come from whichever set of tokens is there. */
+.lv {
+  --lv-brand: var(--color-primary, var(--brand)); --lv-on: var(--on-primary, var(--brand-text));
+  --lv-accent: var(--color-accent, var(--brand)); --lv-surface: var(--color-surface, var(--card));
+  --lv-text: var(--color-text, var(--text)); --lv-muted: var(--color-text-muted, var(--muted)); --lv-line: var(--color-border, var(--line));
+  --lv-tint: color-mix(in srgb, var(--lv-brand) 8%, var(--lv-surface)); --lv-ok: var(--color-success, var(--ok));
+  display: grid; gap: 32px; color: var(--lv-text);
+}
+.lv h2, .lv h3, .lv p { margin: 0; }
+.lv h2 { font-size: 1.25rem; font-weight: 700; line-height: 1.25; }
+.lv h3 { font-size: 1rem; font-weight: 600; line-height: 1.3; }
+.lv ol, .lv ul { list-style: none; margin: 0; padding: 0; }
+.lv-i { flex: none; display: block; }
+.lv-sec { display: grid; gap: 14px; min-width: 0; scroll-margin-top: 90px; }
+.lv-fine { font-size: .8125rem; color: var(--lv-muted); }
+.lv-note { padding: 14px 16px; border-radius: 12px; background: var(--lv-tint); }
+.lv-note.is-good { background: color-mix(in srgb, var(--lv-ok) 12%, var(--lv-surface)); }
+.lv-note.is-bad { background: #fbe9eb; color: #7d1420; }
+.lv-link { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: inherit; text-decoration: underline; cursor: pointer; }
+
+.lv-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 18px; border: 1px solid var(--lv-brand); border-radius: 10px; background: var(--lv-brand); color: var(--lv-on); font: inherit; font-size: .875rem; font-weight: 600; line-height: 1.2; text-align: center; text-decoration: none; cursor: pointer; transition: filter .15s; }
+.lv-btn:hover { filter: brightness(1.12); text-decoration: none; }
+.lv-btn:disabled { opacity: .5; cursor: default; }
+.lv-btn--light { background: #fff; border-color: #fff; color: #24282b; }
+.lv-btn--light:hover { filter: brightness(.94); }
+.lv-btn--ghost { background: var(--lv-surface); border-color: var(--lv-line); color: var(--lv-text); justify-self: center; }
+
+.lv-bar { height: 8px; border-radius: 99px; background: color-mix(in srgb, currentColor 16%, transparent); overflow: hidden; }
+.lv-bar span { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--lv-accent); transition: width .5s ease; }
+.lv-ico { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 12px; background: var(--lv-tint); color: var(--lv-brand); }
+
+/* balance */
+.lv-hero { position: relative; isolation: isolate; overflow: hidden; display: grid; gap: 18px; padding: 24px; border-radius: 20px; background: var(--lv-brand); color: var(--lv-on); }
+.lv-hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(120% 140% at 100% 0, color-mix(in srgb, var(--lv-accent) 38%, transparent), transparent 55%); }
+.lv-hero__top { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 600; min-height: 30px; }
+.lv-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 8px; border-radius: 99px; background: rgba(255, 255, 255, .16); font-size: .8125rem; }
+.lv-badge .lv-i { width: 16px; height: 16px; }
+.lv-hero__main { display: grid; gap: 22px; }
+.lv-hero__label { font-size: .875rem; opacity: .85; }
+.lv-hero__num { font-size: clamp(2.75rem, 12vw, 3.75rem); font-weight: 700; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.lv-worth { display: inline-block; font-weight: 600; opacity: .95; }
+.lv-goal { display: grid; gap: 10px; align-content: center; padding: 16px; border-radius: 14px; background: rgba(255, 255, 255, .12); font-size: .9375rem; }
+.lv-goal__link { justify-self: start; color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.lv-hero__notes { display: grid; gap: 8px; padding-top: 16px !important; border-top: 1px solid rgba(255, 255, 255, .18); font-size: .875rem; }
+.lv-hero__notes li { display: flex; align-items: center; gap: 8px; }
+.lv-hero__notes .lv-i { width: 18px; height: 18px; }
+.lv-hero__note { opacity: .95; }
+.lv-hero--join h2 { font-size: clamp(1.5rem, 6vw, 2rem); max-width: 18ch; }
+.lv-hero--join > p { max-width: 46ch; opacity: .92; }
+.lv-hero--join > .lv-btn { justify-self: start; min-height: 48px; padding-inline: 24px; font-size: 1rem; }
+.lv-stamps { display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 56px)); gap: 10px; }
+.lv-stamp { display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; border: 2px dashed rgba(255, 255, 255, .45); font-weight: 600; opacity: .8; }
+.lv-stamp.is-on { border: 0; background: #fff; color: #24282b; opacity: 1; }
+
+/* two ways, how you earn */
+.lv-ways, .lv-earn { display: grid; gap: 12px; }
+.lv-way, .lv-earn li { display: flex; gap: 14px; padding: 18px; border-radius: 16px; background: var(--lv-surface); border: 1px solid var(--lv-line); }
+.lv-way > div, .lv-earn div { display: grid; gap: 4px; align-content: start; min-width: 0; }
+.lv-way p, .lv-earn p { font-size: .9375rem; color: var(--lv-muted); }
+
+/* dishes */
+.lv-dishes { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lv-dish { display: flex; flex-direction: column; min-width: 0; border-radius: 16px; overflow: hidden; background: var(--lv-surface); border: 1px solid var(--lv-line); }
+.lv-dish.is-in { border-color: var(--lv-brand); box-shadow: 0 0 0 1px var(--lv-brand); }
+.lv-dish__img { position: relative; display: grid; place-items: center; aspect-ratio: 4 / 3; background: var(--lv-tint); color: color-mix(in srgb, var(--lv-brand) 45%, var(--lv-surface)); }
+.lv-dish__img img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.lv-dish__img .lv-i { width: 40px; height: 40px; }
+.lv-pill { position: absolute; left: 8px; bottom: 8px; padding: 3px 10px; border-radius: 99px; background: var(--lv-brand); color: var(--lv-on); font-size: .75rem; font-weight: 600; }
+.lv-dish__body { display: grid; gap: 6px; padding: 12px; flex: 1; align-content: start; }
+.lv-dish__body h3 { font-size: .9375rem; }
+.lv-dish__was, .lv-dish__short { font-size: .8125rem; color: var(--lv-muted); }
+.lv-dish__body .lv-btn, .lv-step { width: 100%; margin-top: 6px; padding-inline: 8px; }
+.lv-dish__body .lv-bar { margin-top: 10px; }
+.lv-step { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; text-align: center; font-size: .8125rem; font-weight: 600; padding: 0; border-radius: 10px; background: var(--lv-tint); }
+.lv-step button { display: grid; place-items: center; height: 44px; border: 0; background: none; color: var(--lv-brand); cursor: pointer; }
+.lv-step button:disabled { opacity: .3; cursor: default; }
+.lv-step .lv-i { width: 18px; height: 18px; }
+
+/* activity, levels */
+.lv-log { border-radius: 16px; background: var(--lv-surface); border: 1px solid var(--lv-line); }
+.lv-log li { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+.lv-log li + li { border-top: 1px solid var(--lv-line); }
+.lv-log .lv-ico { width: 34px; height: 34px; border-radius: 50%; background: color-mix(in srgb, var(--lv-ok) 12%, var(--lv-surface)); color: var(--lv-ok); }
+.lv-log .lv-ico.is-out { background: var(--lv-tint); color: var(--lv-brand); }
+.lv-log .lv-i { width: 16px; height: 16px; }
+.lv-log div { display: grid; min-width: 0; flex: 1; }
+.lv-log strong { font-size: .9375rem; font-weight: 600; }
+.lv-log small { font-size: .8125rem; color: var(--lv-muted); }
+.lv-log b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lv-log b.is-up { color: var(--lv-ok); }
+.lv-tiers { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.lv-tiers li { display: grid; gap: 2px; padding: 16px; border-radius: 16px; background: var(--lv-surface); border: 1px solid var(--lv-line); }
+.lv-tiers li.is-on { border-color: var(--lv-brand); box-shadow: 0 0 0 1px var(--lv-brand); }
+.lv-tiers span { font-size: .9375rem; }
+.lv-tiers small { font-size: .8125rem; color: var(--lv-muted); }
+
+/* dishes chosen: stays in reach while the page scrolls */
+.lv-go { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 12px 12px 18px; border-radius: 16px; background: var(--lv-brand); color: var(--lv-on); box-shadow: 0 12px 32px rgba(16, 24, 40, .28); }
+
+@media (min-width: 640px) {
+  .lv-ways { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .lv-dishes { gap: 16px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+  .lv-hero { padding: 32px; }
+  .lv-hero__main { grid-template-columns: 1fr minmax(240px, 320px); align-items: center; }
+  .lv-hero__main > :only-child { grid-column: 1 / -1; }
+}
+@media (min-width: 900px) { .lv { gap: 40px; } .lv-earn { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .lv-bar span, .lv-btn { transition: none; } }

@@ -1,0 +1,1 @@
+{% comment %}How many points this dish gives. Only when the restaurant runs a points programme.{% endcomment %}{% if loyalty.enabled and loyalty.kind == 'points' and item.loyaltyPoints and item.loyaltyPoints > 0 %}<p class="earns">Earn {{ item.loyaltyPoints }} {% if item.loyaltyPoints == 1 %}point{% else %}points{% endif %}</p>{% endif %}

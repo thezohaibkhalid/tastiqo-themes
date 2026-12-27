@@ -12,7 +12,9 @@
       <div class="sk-card"><i class="sk-line sk-line--title w-30"></i><i class="sk-line w-60"></i><i class="sk-line w-50"></i><i class="sk-line w-40"></i><i class="sk-line w-50"></i><i class="sk-line w-60"></i><i class="sk-line sk-line--btn"></i></div>
       <div class="sk-card"><i class="sk-line sk-line--title w-20"></i><div class="sk-row"><i class="sk-line w-50"></i><i class="sk-line w-15"></i></div><div class="sk-row"><i class="sk-line w-30"></i><i class="sk-line w-15"></i></div><div class="sk-row"><i class="sk-line w-30"></i><i class="sk-line w-15"></i></div><div class="sk-row"><i class="sk-line w-20"></i><i class="sk-line w-20"></i></div><i class="sk-line sk-line--btn"></i></div>
     {% elsif kind == 'rewards' %}
-      <div class="sk-card"><i class="sk-line sk-line--title w-30"></i><i class="sk-line w-70"></i><i class="sk-line w-50"></i></div>
+      <div class="sk-card sk-card--hero"><i class="sk-line w-30"></i><i class="sk-line sk-line--num w-40"></i><i class="sk-line w-50"></i></div>
+      <div class="sk-row sk-row--two"><div class="sk-card"><i class="sk-line w-50"></i><i class="sk-line w-70"></i></div><div class="sk-card"><i class="sk-line w-50"></i><i class="sk-line w-70"></i></div></div>
+      <div class="sk-tiles">{% for i in (1..4) %}<div class="sk-card"><i class="sk-line sk-line--img"></i><i class="sk-line w-70"></i><i class="sk-line sk-line--btn"></i></div>{% endfor %}</div>
     {% else %}
       <div class="sk-card"><i class="sk-line sk-line--title w-30"></i><i class="sk-line w-50"></i><i class="sk-line w-60"></i><i class="sk-line w-50"></i><i class="sk-line sk-line--btn"></i><hr><i class="sk-line sk-line--btn w-40"></i></div>
       <div class="sk-card"><i class="sk-line sk-line--title w-40"></i><i class="sk-line w-20"></i><i class="sk-line w-70"></i><i class="sk-line w-40"></i><hr><i class="sk-line w-20"></i><i class="sk-line w-70"></i><i class="sk-line w-40"></i></div>

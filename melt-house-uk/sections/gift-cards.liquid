@@ -1,23 +1,27 @@
 {% comment %}Buy a gift card on the platform page, or check a balance here.{% endcomment %}
 {% if gift_cards.enabled %}
 <section class="section" id="gift-cards" aria-labelledby="gifts-{{ section.id }}">
-  <div class="container gift-card">
-    <div>
-      <h2 class="section-title" id="gifts-{{ section.id }}">{{ section.settings.title | default: 'Gift cards' | escape }}</h2>
-      <p>Give someone a meal at {{ restaurant.name | escape }}.</p>
-      {% if gift_cards.can_buy == false %}
-      <p class="muted">Buy one at the counter. Spend it here or in the restaurant.</p>
-      {% else %}
-      <a class="btn btn--primary" href="{{ gift_cards.url | default: '/gift-cards' | escape }}">Buy a gift card</a>
-      {% endif %}
+  <div class="container">
+    <div class="gift-block">
+      <div class="gift-block__art" aria-hidden="true"><span>{{ restaurant.name | escape }}</span><span>A gift for you</span></div>
+      <div class="gift-block__text">
+        <h2 class="section-title" id="gifts-{{ section.id }}">{{ section.settings.title | default: 'Gift cards' | escape }}</h2>
+        {% if gift_cards.can_buy == false %}
+        <p>Give someone a meal at {{ restaurant.name | escape }}. Buy one at the counter and spend it here or in the restaurant.</p>
+        {% else %}
+        <p>Give someone a meal at {{ restaurant.name | escape }}. We email it straight away, or on the day you choose.</p>
+        <a class="btn btn--primary" href="{{ gift_cards.url | default: '/gift-cards' | escape }}">Buy a gift card</a>
+        {% endif %}
+        <form data-mh-gift>
+          <label for="gift-code-{{ section.id }}">Check a balance</label>
+          <div class="gift-block__row">
+            <input id="gift-code-{{ section.id }}" type="text" name="code" autocomplete="off" placeholder="Card code" required>
+            <button class="btn btn--ghost" type="submit">Check</button>
+          </div>
+          <p data-mh-gift-out role="status"></p>
+        </form>
+      </div>
     </div>
-    <form data-mh-gift>
-      <label>Check a balance
-        <input type="text" name="code" autocomplete="off" placeholder="Card code" required>
-      </label>
-      <button class="btn btn--primary" type="submit">Check balance</button>
-      <p data-mh-gift-out class="muted" role="status"></p>
-    </form>
   </div>
 </section>
 {% endif %}

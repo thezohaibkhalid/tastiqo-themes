@@ -6,6 +6,7 @@
     <h3 class="item-card__title"><a href="{{ item.url | escape }}" data-open-item="{{ item.id | escape }}">{{ item.name | escape }}</a></h3>
     {% if item.description and item.description != '' %}<p class="item-card__desc">{{ item.description | strip_html | escape }}</p>{% endif %}
     {% if item.tags.size > 0 %}<ul class="tag-list" aria-label="Tags">{% for t in item.tags limit: 2 %}<li class="tag">{{ t | escape }}</li>{% endfor %}</ul>{% endif %}
+    {% render 'earn-points', item: item, loyalty: loyalty %}
     <div class="item-card__foot">
       {% render 'price', item: item %}
       {% if ic_available %}
