@@ -209,13 +209,15 @@
         return r.json().then(function (b) { return { ok: r.ok, out: r.status === 401, body: b }; });
       });
     }
+    var said = "";
     function failed() {
-      body.innerHTML = "<p class=\"notice notice--error\">We couldn't load your rewards. <button type=\"button\" class=\"link-btn\" data-mh-rewards-retry>Try again</button></p>";
+      body.innerHTML = "<p class=\"notice notice--error\">" + (said ? esc(said) + " " : "") + "We couldn't load your rewards. <button type=\"button\" class=\"link-btn\" data-mh-rewards-retry>Try again</button></p>";
     }
     function load() {
       Promise.all([
         mine(),
-        fetch("/api/storefront/rewards/catalog", { credentials: "same-origin" }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
+        fetch("/api/storefront/rewards/catalog", { credentials: "same-origin" }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); }),
+        fetch("/api/storefront/rewards/me/history?limit=30", { headers: authHeaders(), credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
       ]).then(function (pair) {
         if (pair[0].out) { signIn(); return; }
         if (!pair[0].ok) { failed(); return; }
@@ -233,9 +235,14 @@
           var short = Number(available) < Number(it.reward_price);
           return "<article class=\"reward-card\">" + img + "<div><strong>" + esc(it.name) + "</strong><span>" + esc(it.reward_price) + " points</span><button type=\"button\" class=\"btn btn--primary btn--sm\" data-redeem=\"" + esc(it.id) + "\" data-cost=\"" + esc(it.reward_price) + "\"" + (short ? " disabled" : "") + ">" + (short ? "Need more points" : "Buy with points") + "</button></div></article>";
         }).join("");
+        // Dishes already bought stay here, so the customer always has something to show.
+        var taken = ((pair[2] && pair[2].entries) || []).filter(function (h) { return h.type === "redeem" && !h.order_id; }).slice(0, 5).map(function (h) {
+          return "<li><strong>" + esc(String(h.label).replace(/ from the rewards shop$/, "")) + "</strong> <span class=\"muted\">" + esc(new Date(h.created_at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })) + "</span></li>";
+        }).join("");
         body.innerHTML = "<p class=\"lead\">You have " + esc(balance || 0) + "</p><p class=\"muted\">Buy a dish with points, or use points as money off at checkout.</p>" +
-          (shop ? "<h2>Rewards</h2><div class=\"reward-shop\">" + shop + "</div>" : "<p class=\"muted\">No dishes are in the rewards shop yet. You can still use points at checkout.</p>") +
-          "<p class=\"muted\" data-mh-reward-note></p>";
+          "<p role=\"status\" class=\"" + (said ? "notice notice--success" : "") + "\" data-mh-reward-note>" + esc(said) + "</p>" +
+          (shop ? "<h2>Rewards</h2><div class=\"reward-shop\">" + shop + "</div>" : "<p class=\"muted\">" + (cat ? "No dishes are in the rewards shop yet. You can still use points at checkout." : "We couldn't load the rewards shop. <button type=\"button\" class=\"link-btn\" data-mh-rewards-retry>Try again</button>") + "</p>") +
+          (taken ? "<h2>Dishes you took with points</h2><p class=\"muted\">Show this at the restaurant to collect them.</p><ul class=\"reward-taken\">" + taken + "</ul>" : "");
       }).catch(failed);
     }
     body.addEventListener("click", function (e) {
@@ -249,9 +256,18 @@
       }
       var btn = e.target.closest && e.target.closest("[data-redeem]");
       if (!btn || btn.disabled) return;
+      if (!btn.hasAttribute("data-sure")) {
+        $$("[data-sure]", body).forEach(function (b) { b.removeAttribute("data-sure"); b.textContent = "Buy with points"; });
+        btn.setAttribute("data-sure", "");
+        btn.textContent = "Spend " + btn.getAttribute("data-cost") + " points?";
+        return;
+      }
       btn.disabled = true;
       var headers = authHeaders();
-      headers["Idempotency-Key"] = "reward-" + btn.getAttribute("data-redeem") + "-" + Date.now();
+      // A retry after a lost reply must not spend twice.
+      var key = btn.getAttribute("data-key") || "reward-" + (window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random());
+      btn.setAttribute("data-key", key);
+      headers["Idempotency-Key"] = key;
       fetch("/api/storefront/rewards/redeem", {
         method: "POST",
         headers: headers,
@@ -260,14 +276,16 @@
       }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
         .then(function (res) {
           var note = $("[data-mh-reward-note]", body);
+          note.className = "notice " + (res.ok ? "notice--success" : "notice--error");
           if (!res.ok) {
             note.textContent = (res.body && (res.body.message || res.body.error)) || "That dish could not be taken.";
             btn.disabled = false;
             return;
           }
-          note.textContent = "Taken. " + (res.body && res.body.balance != null ? res.body.balance + " points left. Show this at the restaurant." : "");
+          said = (res.body.product_name || "Your dish") + " is yours. " + (res.body.balance != null ? res.body.balance + " points left. " : "") + "Show this page at the restaurant.";
+          note.textContent = said;
           load();
-        }).catch(function () { btn.disabled = false; });
+        }).catch(function () { btn.disabled = false; var note = $("[data-mh-reward-note]", body); note.className = "notice notice--error"; note.textContent = "No connection. Tap again to try once more."; });
     });
     load();
   }
@@ -373,9 +391,12 @@
           headers: { "Content-Type": "application/json" },
           credentials: "same-origin",
           body: JSON.stringify({ code: code })
-        }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
+        }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, status: r.status, body: b }; }); })
           .then(function (res) {
-            out.textContent = res.ok ? ("Balance " + (res.body.display || res.body.balance || "")) : "We could not find that card.";
+            var b = res.body || {};
+            var why = { expired: "This card has expired.", inactive: "This card is switched off. Please ask the restaurant.", pending: "This card has not been paid for yet." }[b.status];
+            out.textContent = !res.ok ? (res.status === 429 ? "Too many tries. Please wait 15 minutes and try again." : res.status === 404 ? "We could not find that card." : b.error || "The balance could not be checked.") :
+              why || (b.item_reward ? (b.status === "active" ? "Good for: " + b.item_reward.name : "This voucher has been used.") : "Balance " + (b.display || b.balance || ""));
           }).catch(function () { out.textContent = "The balance could not be checked."; });
       });
     });

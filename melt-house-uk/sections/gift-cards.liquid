@@ -5,7 +5,11 @@
     <div>
       <h2 class="section-title" id="gifts-{{ section.id }}">{{ section.settings.title | default: 'Gift cards' | escape }}</h2>
       <p>Give someone a meal at {{ restaurant.name | escape }}.</p>
+      {% if gift_cards.can_buy == false %}
+      <p class="muted">Buy one at the counter. Spend it here or in the restaurant.</p>
+      {% else %}
       <a class="btn btn--primary" href="{{ gift_cards.url | default: '/gift-cards' | escape }}">Buy a gift card</a>
+      {% endif %}
     </div>
     <form data-mh-gift>
       <label>Check a balance
