@@ -195,99 +195,138 @@
   }
 
   function rewards() {
-    var root = $("[data-mh-rewards]");
+    var root = $("[data-mh-rewards]"), view = window.LoyaltyView;
     if (!root || root.getAttribute("data-enabled") !== "1") return;
+    if (!view) { document.addEventListener("DOMContentLoaded", rewards, { once: true }); return; }
     var body = $("[data-mh-rewards-body]", root);
-    var waiting = $("[data-skeleton]", body), gate = $("[data-mh-rewards-gate]", body);
-    function signIn() {
-      if (gate) { gate.hidden = false; body.replaceChildren(gate); }
-    }
-    if (!token()) { signIn(); return; }
-    function mine(again) {
-      return fetch("/api/storefront/rewards/me", { headers: authHeaders(), credentials: "same-origin" }).then(function (r) {
-        if (r.status === 401 && !again) return refreshSession().then(function (t) { return t ? mine(true) : { ok: false, out: true }; });
+    var picks = view.store((site().restaurant && site().restaurant.id) || "");
+    var o = { money: money, signedIn: !!token(), checkoutUrl: (site().routes || {}).checkout || "/checkout" };
+
+    function get(path, again) {
+      return fetch("/api/storefront/rewards/" + path, { headers: authHeaders(), credentials: "same-origin" }).then(function (r) {
+        if (r.status === 401 && !again) return refreshSession().then(function (t) { return t ? get(path, true) : { out: true }; });
         return r.json().then(function (b) { return { ok: r.ok, out: r.status === 401, body: b }; });
       });
     }
-    var said = "";
+    function draw() {
+      o.reserved = picks.read();
+      var dishes = o.items || [], keep = document.activeElement && document.activeElement.getAttribute("data-id"), act = keep && document.activeElement.getAttribute("data-lv");
+      body.innerHTML = view.html(o);
+      view.paint(body);
+      if (keep) {
+        var el = $("[data-id='" + keep + "'][data-lv='" + act + "']", body) || $("[data-id='" + keep + "']", body);
+        if (el) el.focus();
+      }
+      return dishes;
+    }
     function failed() {
-      body.innerHTML = "<p class=\"notice notice--error\">" + (said ? esc(said) + " " : "") + "We couldn't load your rewards. <button type=\"button\" class=\"link-btn\" data-mh-rewards-retry>Try again</button></p>";
+      body.innerHTML = "<p class=\"notice notice--error\">We couldn't load your rewards. <button type=\"button\" class=\"link-btn\" data-lv=\"retry\">Try again</button></p>";
     }
     function load() {
-      Promise.all([
-        mine(),
-        fetch("/api/storefront/rewards/catalog", { credentials: "same-origin" }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); }),
-        fetch("/api/storefront/rewards/me/history?limit=30", { headers: authHeaders(), credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
-      ]).then(function (pair) {
-        if (pair[0].out) { signIn(); return; }
-        if (!pair[0].ok) { failed(); return; }
-        var me = pair[0].body;
-        var cat = pair[1].ok ? pair[1].body : null;
-        if (!me || !me.member) {
-          body.innerHTML = "<p>Join rewards to collect points on orders and spend them here.</p><button type=\"button\" class=\"btn btn--primary\" data-mh-join>Join rewards</button><p class=\"form-error\" data-mh-reward-note></p>";
-          return;
-        }
-        var available = me.balance && me.balance.available;
-        var balance = me.balance && (me.balance.display || me.balance.points || available);
-        var items = (cat && cat.reward_shop && (cat.items || cat.catalog)) || [];
-        var shop = items.map(function (it) {
-          var img = it.image_url ? "<img src=\"" + esc(it.image_url) + "\" alt=\"\">" : "";
-          var short = Number(available) < Number(it.reward_price);
-          return "<article class=\"reward-card\">" + img + "<div><strong>" + esc(it.name) + "</strong><span>" + esc(it.reward_price) + " points</span><button type=\"button\" class=\"btn btn--primary btn--sm\" data-redeem=\"" + esc(it.id) + "\" data-cost=\"" + esc(it.reward_price) + "\"" + (short ? " disabled" : "") + ">" + (short ? "Need more points" : "Buy with points") + "</button></div></article>";
-        }).join("");
-        // Dishes already bought stay here, so the customer always has something to show.
-        var taken = ((pair[2] && pair[2].entries) || []).filter(function (h) { return h.type === "redeem" && !h.order_id; }).slice(0, 5).map(function (h) {
-          return "<li><strong>" + esc(String(h.label).replace(/ from the rewards shop$/, "")) + "</strong> <span class=\"muted\">" + esc(new Date(h.created_at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })) + "</span></li>";
-        }).join("");
-        body.innerHTML = "<p class=\"lead\">You have " + esc(balance || 0) + "</p><p class=\"muted\">Buy a dish with points, or use points as money off at checkout.</p>" +
-          "<p role=\"status\" class=\"" + (said ? "notice notice--success" : "") + "\" data-mh-reward-note>" + esc(said) + "</p>" +
-          (shop ? "<h2>Rewards</h2><div class=\"reward-shop\">" + shop + "</div>" : "<p class=\"muted\">" + (cat ? "No dishes are in the rewards shop yet. You can still use points at checkout." : "We couldn't load the rewards shop. <button type=\"button\" class=\"link-btn\" data-mh-rewards-retry>Try again</button>") + "</p>") +
-          (taken ? "<h2>Dishes you took with points</h2><p class=\"muted\">Show this at the restaurant to collect them.</p><ul class=\"reward-taken\">" + taken + "</ul>" : "");
+      var none = function () { return { ok: false }; };
+      Promise.all([get("program"), o.signedIn ? get("me") : null, get("catalog").catch(none), o.signedIn ? get("me/history?limit=10").catch(none) : null]).then(function (r) {
+        if (!r[0].ok || (r[1] && !r[1].ok && !r[1].out)) { failed(); return; }
+        if (r[1] && r[1].out) o.signedIn = false;
+        o.program = r[0].body;
+        o.me = o.signedIn ? r[1].body : null;
+        o.items = (r[2].ok && r[2].body.reward_shop && r[2].body.items) || [];
+        o.itemsFailed = !r[2].ok;
+        o.history = r[3] && r[3].ok ? r[3].body.entries || [] : null;
+        o.more = r[3] && r[3].ok ? r[3].body.next_before : null;
+        draw();
       }).catch(failed);
     }
+
+    // The dish goes in the basket like any other; the checkout then takes its
+    // points instead of its price.
+    function lines(change) {
+      var key = "rs:" + site().restaurant.id + ":cart", cart = readStore("cart");
+      if (!cart || !Array.isArray(cart.lines)) cart = { v: 1, lines: [], branch_id: (site().branch && site().branch.id) || null };
+      change(cart.lines);
+      cart.lines = cart.lines.filter(function (l) { return l.quantity > 0; });
+      try { localStorage.setItem(key, JSON.stringify(cart)); } catch (e) { return false; }
+      window.dispatchEvent(new StorageEvent("storage", { key: key }));
+      return true;
+    }
+    function add(it) {
+      var n = (picks.read()[it.id] || 0) + 1;
+      if (it.needs_options) { picks.set(it.id, n); location.href = "/item/" + encodeURIComponent(it.slug); return; }
+      var saved = lines(function (list) {
+        var plain = list.filter(function (l) { return l.product_id === it.id && !(l.modifier_ids || []).length && !l.notes; })[0];
+        if (plain) plain.quantity += 1;
+        else list.push({ key: it.id + "||", product_id: it.id, name: it.name, quantity: 1, modifier_ids: [], notes: "", seen_unit: Number(it.price) || null });
+      });
+      if (saved) picks.set(it.id, n);
+      o.note = saved ? "" : "We couldn't add it. Please allow this site to store data and try again.";
+      o.bad = !saved;
+    }
+    function less(it) {
+      var n = (picks.read()[it.id] || 0) - 1;
+      picks.set(it.id, n);
+      lines(function (list) {
+        var one = list.filter(function (l) { return l.product_id === it.id; }).pop();
+        if (one) one.quantity -= 1;
+      });
+    }
+
     body.addEventListener("click", function (e) {
-      if (e.target.closest && e.target.closest("[data-mh-rewards-retry]")) { if (waiting) body.replaceChildren(waiting); load(); return; }
-      var join = e.target.closest && e.target.closest("[data-mh-join]");
-      if (join) {
-        join.disabled = true;
-        fetch("/api/storefront/rewards/join", { method: "POST", headers: authHeaders(), credentials: "same-origin", body: "{}" })
-          .then(function () { load(); }).catch(function () { join.disabled = false; });
-        return;
-      }
-      var btn = e.target.closest && e.target.closest("[data-redeem]");
+      var btn = e.target.closest && e.target.closest("[data-lv]");
       if (!btn || btn.disabled) return;
-      if (!btn.hasAttribute("data-sure")) {
-        $$("[data-sure]", body).forEach(function (b) { b.removeAttribute("data-sure"); b.textContent = "Buy with points"; });
-        btn.setAttribute("data-sure", "");
-        btn.textContent = "Spend " + btn.getAttribute("data-cost") + " points?";
-        return;
+      var act = btn.getAttribute("data-lv"), it = (o.items || []).filter(function (x) { return x.id === btn.getAttribute("data-id"); })[0];
+      if (act === "retry") load();
+      if (act === "all") { o.showAll = true; draw(); }
+      if (act === "add" && it) { add(it); draw(); }
+      if (act === "less" && it) { less(it); draw(); }
+      if (act === "signin") {
+        var dlg = $("[data-sign-in-dialog]"), opener = $("[data-open-sign-in]", root);
+        if (dlg && opener) opener.click(); else location.href = signInHref();
       }
-      btn.disabled = true;
-      var headers = authHeaders();
-      // A retry after a lost reply must not spend twice.
-      var key = btn.getAttribute("data-key") || "reward-" + (window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random());
-      btn.setAttribute("data-key", key);
-      headers["Idempotency-Key"] = key;
-      fetch("/api/storefront/rewards/redeem", {
-        method: "POST",
-        headers: headers,
-        credentials: "same-origin",
-        body: JSON.stringify({ product_id: btn.getAttribute("data-redeem"), quantity: 1, branch_id: root.getAttribute("data-branch") || undefined })
-      }).then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
-        .then(function (res) {
-          var note = $("[data-mh-reward-note]", body);
-          note.className = "notice " + (res.ok ? "notice--success" : "notice--error");
-          if (!res.ok) {
-            note.textContent = (res.body && (res.body.message || res.body.error)) || "That dish could not be taken.";
-            btn.disabled = false;
-            return;
-          }
-          said = (res.body.product_name || "Your dish") + " is yours. " + (res.body.balance != null ? res.body.balance + " points left. " : "") + "Show this page at the restaurant.";
-          note.textContent = said;
+      if (act === "join") {
+        btn.disabled = true;
+        fetch("/api/storefront/rewards/join", { method: "POST", headers: authHeaders(), credentials: "same-origin", body: "{}" }).then(function (r) {
+          o.note = r.ok ? "You're in. Welcome to " + (o.program.name || "rewards") + "." : "We couldn't sign you up. Please try again.";
+          o.bad = !r.ok;
           load();
-        }).catch(function () { btn.disabled = false; var note = $("[data-mh-reward-note]", body); note.className = "notice notice--error"; note.textContent = "No connection. Tap again to try once more."; });
+        }).catch(function () { btn.disabled = false; o.note = "No connection. Please try again."; o.bad = true; draw(); });
+      }
+      if (act === "more" && o.more) {
+        btn.disabled = true;
+        get("me/history?limit=20&before=" + encodeURIComponent(o.more)).then(function (r) {
+          if (!r.ok) { btn.disabled = false; return; }
+          o.history = o.history.concat(r.body.entries || []);
+          o.more = r.body.next_before;
+          draw();
+        }).catch(function () { btn.disabled = false; });
+      }
     });
     load();
+  }
+
+  // The basket says which dishes will be paid for with points.
+  function pointsInCart() {
+    var id = site().restaurant && site().restaurant.id;
+    var key = "rs:" + id + ":reward_dishes", busy = false;
+    function paint() {
+      if (busy) return;
+      var picks = {}, cart = readStore("cart"), names = [];
+      try { picks = JSON.parse(localStorage.getItem(key) || "{}") || {}; } catch (e) {}
+      ((cart && cart.lines) || []).forEach(function (l) {
+        var n = Math.min(Number(picks[l.product_id]) || 0, l.quantity);
+        if (n > 0) { names.push(n + " × " + (l.name || "dish")); picks[l.product_id] -= n; }
+      });
+      busy = true;
+      $$("[data-cart-summary]").forEach(function (box) {
+        var note = $("[data-mh-with-points]", box);
+        if (!names.length || !box.children.length) { if (note) note.remove(); return; }
+        if (!note) { note = document.createElement("p"); note.className = "notice"; note.setAttribute("data-mh-with-points", ""); box.insertBefore(note, box.firstChild); }
+        var text = "Paid with points at checkout: " + names.join(", ") + ".";
+        if (note.textContent !== text) note.textContent = text;
+      });
+      busy = false;
+    }
+    if (!id) return;
+    $$("[data-cart-summary]").forEach(function (box) { new MutationObserver(paint).observe(box, { childList: true }); });
+    paint();
   }
 
   function checkoutPoints() {
@@ -831,7 +870,7 @@
     tick();
   }
 
-  function start() { showSignedIn(); afterSignIn(); book(); rewards(); checkoutPoints(); bookingsMine(); gifts(); signInDialog(); accountMenu(); markAddresses(); orderTracker(); ordersList(); window.addEventListener("hashchange", markAddresses); }
+  function start() { showSignedIn(); afterSignIn(); book(); rewards(); pointsInCart(); checkoutPoints(); bookingsMine(); gifts(); signInDialog(); accountMenu(); markAddresses(); orderTracker(); ordersList(); window.addEventListener("hashchange", markAddresses); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();

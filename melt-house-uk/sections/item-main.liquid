@@ -18,6 +18,7 @@
         {% if product.tags.size > 0 %}<ul class="tag-list" aria-label="Tags">{% for t in product.tags %}<li class="tag">{{ t | escape }}</li>{% endfor %}</ul>{% endif %}
         {% if product.description and product.description != '' %}<p class="item-detail__desc">{{ product.description | strip_html | escape | newline_to_br }}</p>{% endif %}
         <p class="item-detail__price">{% render 'price', item: product %}{% if product.hasDiscount and product.savingsMoney %} <span class="badge badge--sale">Save {{ product.savingsMoney | escape }}</span>{% endif %}</p>
+        {% render 'earn-points', item: product, loyalty: loyalty %}
         {% unless im_available %}
           <p class="notice notice--warning" role="status">{% if product.isSoldOut %}Sold out at {{ branch.name | default: 'this branch' | escape }} right now.{% else %}Not available at {{ branch.name | default: 'this branch' | escape }} right now.{% endif %} <a href="{{ routes.locations | default: '/locations' }}" data-open-location>Try another branch</a></p>
         {% endunless %}
