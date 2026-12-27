@@ -764,22 +764,70 @@
     if (signed) { var c = Auth.customer() || {}; $('[data-tb-co-me-name]', co).textContent = c.full_name || c.name || 'you'; $('[data-tb-co-me-email]', co).textContent = c.email ? '(' + c.email + ')' : ''; var ph = $('[data-tb-co-phone]', co); if (ph && !ph.value && c.phone) ph.value = c.phone; }
     checkoutHooks.forEach(function (fn) { try { fn({ subtotal: sub, fee: fee, mode: mode, area: area, signed: signed }); } catch (e) {} });
   }
+  // The rider navigates to the pin. An address without one still works: the
+  // rider then gets the typed address, never the centre of the area.
+  var coRules = null, coPinSkipped = {};
+  function coAddr() { return coAddresses.filter(function (a) { return a.id === coAddrId; })[0] || null; }
+  function needsPin() { var a = coAddr(); return mode === 'delivery' && !!a && a.lat == null && !coPinSkipped[a.id]; }
+  function renderPin() {
+    var box = $('[data-tb-co-pin]', co), a = coAddr(); if (!box) return;
+    box.hidden = !a; if (!a) return;
+    if (a.lat != null) { box.innerHTML = '<span class="tb-fine">✓ Your door is marked on the map</span> <button type="button" class="tb-linkbtn" data-tb-co-pin-set>Move the pin</button>'; return; }
+    box.innerHTML = '<p><strong>Help the rider find your door</strong><br><span class="tb-fine">' + (coPinSkipped[a.id] ? 'The rider will use your typed address.' : 'Mark it on the map once. We\'ll remember it for next time.') + '</span></p>' +
+      '<button type="button" class="tb-btn tb-btn--secondary tb-btn--sm" data-tb-co-pin-set>Mark my door on the map</button>' +
+      (coPinSkipped[a.id] ? '' : ' <button type="button" class="tb-linkbtn" data-tb-co-pin-skip>Continue without a pin</button>');
+  }
+  function savePin(a, res) {
+    var body = {};
+    ['label', 'address_line1', 'address_line2', 'city', 'state', 'postal_code', 'country', 'is_default', 'delivery_notes'].forEach(function (k) { body[k] = a[k] == null ? null : a[k]; });
+    body.lat = res.lat; body.lng = res.lng;
+    api('PUT', AUTH + '/addresses/' + a.id, body).then(function (r) {
+      if (!r.ok) { toast(errText(r, 'Could not save the pin. Please try again.')); return; }
+      $('[data-tb-co-error]', co).hidden = true; toast('Pin saved');
+      if (res.check && res.check.deliverable) applyPinArea(res.check);
+      loadAddresses();
+    });
+  }
+  function loadRules() {
+    if (coRules) return;
+    coRules = {};
+    api('GET', '/api/storefront/checkout/config').then(function (r) {
+      coRules = (r.ok && r.body && r.body.address) || {};
+      var f = $('[data-tb-co-postcode]', co); if (!f || !coRules.postcode) return;
+      f.hidden = false; $('[data-tb-co-postcode-label]', f).textContent = coRules.postcode_label + (coRules.postcode_required ? '' : ' (optional)');
+    });
+  }
+  function postcodeError(v) {
+    if (!coRules || !coRules.postcode) return '';
+    var label = String(coRules.postcode_label || 'postcode').toLowerCase();
+    if (!v) return coRules.postcode_required ? 'Please add your ' + label + '.' : '';
+    return coRules.postcode_pattern && !new RegExp(coRules.postcode_pattern).test(v) ? 'Please enter a valid ' + label + '.' : '';
+  }
   function loadAddresses() {
     if (!co || !Auth.token()) return;
+    loadRules();
     api('GET', AUTH + '/addresses').then(function (res) {
       coAddresses = (res.ok && (Array.isArray(res.body) ? res.body : (res.body && (res.body.addresses || res.body.data)))) || [];
       var box = $('[data-tb-co-addresses]', co);
-      if (!coAddresses.length) { box.innerHTML = '<p class="tb-fine">No saved addresses yet — add one below.</p>'; $('[data-tb-co-newaddr]', co).open = true; return; }
+      if (!coAddresses.length) { box.innerHTML = '<p class="tb-fine">No saved addresses yet — add one below.</p>'; $('[data-tb-co-newaddr]', co).open = true; renderPin(); return; }
       if (!coAddrId || !coAddresses.some(function (a) { return a.id === coAddrId; })) coAddrId = (coAddresses.filter(function (a) { return a.is_default; })[0] || coAddresses[0]).id;
       box.innerHTML = coAddresses.map(function (a) {
-        return '<label class="tb-addr"><input type="radio" name="tb-addr" value="' + esc(a.id) + '"' + (a.id === coAddrId ? ' checked' : '') + '><span><strong>' + esc(a.label || 'Address') + '</strong><br><span class="tb-fine">' + esc([a.address_line1, a.address_line2, a.city].filter(Boolean).join(', ')) + '</span></span></label>';
+        return '<label class="tb-addr"><input type="radio" name="tb-addr" value="' + esc(a.id) + '"' + (a.id === coAddrId ? ' checked' : '') + '><span><strong>' + esc(a.label || 'Address') + '</strong><br><span class="tb-fine">' + esc([a.address_line1, a.address_line2, a.city, a.postal_code].filter(Boolean).join(', ')) + '</span></span></label>';
       }).join('');
+      renderPin();
     });
   }
   if (co) {
     initLogin(co, function () { renderCheckout(); loadAddresses(); });
     authListeners.push(function () { renderCheckout(); loadAddresses(); });
-    on(co, 'change', function (e) { if (e.target.name === 'tb-addr') { coAddrId = e.target.value; store.set('tb_addr_id', coAddrId); } });
+    on(co, 'change', function (e) { if (e.target.name === 'tb-addr') { coAddrId = e.target.value; store.set('tb_addr_id', coAddrId); renderPin(); } });
+    on(co, 'click', function (e) {
+      var a = coAddr(); if (!a) return;
+      if (e.target.closest('[data-tb-co-pin-skip]')) { coPinSkipped[a.id] = true; $('[data-tb-co-error]', co).hidden = true; renderPin(); return; }
+      if (!e.target.closest('[data-tb-co-pin-set]')) return;
+      if (!(window.TB && TB.locate)) { toast('The map could not be opened. You can continue without a pin.'); return; }
+      TB.locate({ start: a.lat != null ? { lat: +a.lat, lng: +a.lng } : null, autoLocate: false, onConfirm: function (res) { savePin(a, res); } });
+    });
     on($('[data-tb-co-geo]', co), 'click', function () {
       var st = $('[data-tb-co-geo-status]', co);
       if (window.TB && TB.locate) {
@@ -789,6 +837,7 @@
           if (res.address) {
             if (res.address.address_line1) f.elements.address_line1.value = res.address.address_line1;
             if (res.address.address_line2 && !f.elements.address_line2.value) f.elements.address_line2.value = res.address.address_line2;
+            if (coRules && coRules.postcode && res.address.postal_code && !f.elements.postal_code.value) f.elements.postal_code.value = res.address.postal_code;
           }
           st.textContent = res.check && res.check.deliverable ? 'Pin set ✓ ' + res.check.area.name + (res.check.area.city ? ', ' + res.check.area.city : '') : 'Pin set ✓';
           f.elements.address_line1.focus();
@@ -797,16 +846,18 @@
       }
       if (!navigator.geolocation) { st.textContent = 'Location is not available on this device.'; return; }
       st.textContent = 'Finding you…';
-      navigator.geolocation.getCurrentPosition(function (p) { coGeo = { lat: p.coords.latitude, lng: p.coords.longitude }; st.textContent = 'Location added ✓'; }, function () { st.textContent = 'Could not get your location — we will use your area.'; }, { enableHighAccuracy: true, timeout: 10000 });
+      navigator.geolocation.getCurrentPosition(function (p) { coGeo = { lat: p.coords.latitude, lng: p.coords.longitude }; st.textContent = 'Location added ✓'; }, function () { st.textContent = 'Could not get your location. The rider will use your typed address.'; }, { enableHighAccuracy: true, timeout: 10000 });
     });
     on($('[data-tb-co-addr-form]', co), 'submit', function (e) {
       e.preventDefault();
       var f = e.target, line1 = f.elements.address_line1.value.trim(), err = $('[data-tb-co-error]', co);
       if (!line1) { f.elements.address_line1.focus(); return; }
-      var pos = coGeo || (area && area.lat ? { lat: area.lat, lng: area.lng } : null);
+      var pos = coGeo || null, code = f.elements.postal_code.value.trim().toUpperCase(); // no pin: never send the area's centre as one
+      err.hidden = true;
+      if (postcodeError(code)) { err.textContent = postcodeError(code); err.hidden = false; f.elements.postal_code.focus(); return; }
       var chk = coGeo && coGeo.check;
       if (chk && !chk.deliverable) { err.textContent = chk.message || 'We do not deliver to that pin.'; err.hidden = false; return; }
-      api('POST', AUTH + '/addresses', { label: 'Home', address_line1: line1, address_line2: f.elements.address_line2.value.trim(), city: chk && chk.area ? chk.area.city : (area ? area.city : ''), delivery_notes: f.elements.delivery_notes.value.trim(), lat: pos ? pos.lat : null, lng: pos ? pos.lng : null, is_default: !coAddresses.length })
+      api('POST', AUTH + '/addresses', { label: 'Home', address_line1: line1, address_line2: f.elements.address_line2.value.trim(), city: chk && chk.area ? chk.area.city : (area ? area.city : ''), postal_code: code || null, delivery_notes: f.elements.delivery_notes.value.trim(), lat: pos ? pos.lat : null, lng: pos ? pos.lng : null, is_default: !coAddresses.length })
         .then(function (res) {
           if (!res.ok) { err.textContent = errText(res, 'Could not save the address.'); err.hidden = false; return; }
           coAddrId = res.body && res.body.id; store.set('tb_addr_id', coAddrId); f.reset(); $('[data-tb-co-newaddr]', co).open = false; coGeo = null; loadAddresses(); toast('Address saved');
@@ -826,6 +877,7 @@
       if (mode === 'delivery') {
         if (!area) { openLocation(); return fail('Please choose your delivery area.'); }
         if (!coAddrId) return fail('Please add your delivery address.');
+        if (needsPin()) { fail('Mark your door on the map, or choose “Continue without a pin”.'); $('[data-tb-co-pin]', co).focus(); return; }
         if (area.min && Cart.subtotal() < area.min) return fail('Add a little more to reach the delivery minimum.');
       }
       placing = true; btn.disabled = true;
