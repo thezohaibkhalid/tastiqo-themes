@@ -1,16 +1,16 @@
 {% capture pb_img %}{% render 'safe-url', url: section.settings.image %}{% endcapture %}{% assign pb_img = pb_img | strip %}
-{% if pb_img == '' and section.settings.bundled_art != 'none' %}{% capture pb_file %}{% render 'bundled-art', key: section.settings.bundled_art, variant: 'desktop' %}{% endcapture %}{% assign pb_file = pb_file | strip %}{% if pb_file != '' %}{% assign pb_img = pb_file | asset_url %}{% endif %}{% endif %}
+{% assign pb_art = '' %}{% if pb_img == '' %}{% case section.settings.bundled_art %}{% when 'crispy', 'midnight', 'family' %}{% assign pb_art = section.settings.bundled_art %}{% endcase %}{% endif %}
 {% capture pb_link %}{% render 'safe-url', url: section.settings.link %}{% endcapture %}{% assign pb_link = pb_link | strip %}
 <section class="section promo" data-section-id="{{ section.id | escape }}" data-section-type="{{ section.type | escape }}"{% if section.settings.heading != '' %} aria-labelledby="{{ section.id | escape }}-title"{% else %} aria-label="Promotion"{% endif %}>
   <div class="container">
-    <div class="promo__card{% if pb_img != '' %} promo__card--image{% endif %}">
+    <div class="promo__card{% if pb_img != '' or pb_art != '' %} promo__card--image{% endif %}">
       <div class="promo__text">
         {% if section.settings.kicker != '' %}<p class="promo__kicker">{{ section.settings.kicker | escape }}</p>{% endif %}
         {% if section.settings.heading != '' %}<h2 class="promo__title" id="{{ section.id | escape }}-title">{{ section.settings.heading | escape }}</h2>{% endif %}
         {% if section.settings.text != '' %}<p class="promo__body">{{ section.settings.text | escape | newline_to_br }}</p>{% endif %}
         {% if pb_link != '' and section.settings.button_label != '' %}<a class="btn btn--accent" href="{{ pb_link | escape }}">{{ section.settings.button_label | escape }}</a>{% endif %}
       </div>
-      {% if pb_img != '' %}<div class="promo__art"><img src="{{ pb_img | image_width: 960 | escape }}" {% assign ps_widths = '320,480,640,960,1280,1600' %}{% assign ps_sizes = '(min-width: 1248px) 700px, 100vw' %}{% render 'pic-srcset', src: pb_img, widths: ps_widths, sizes: ps_sizes %} alt="{{ section.settings.image_alt | escape }}" width="960" height="300" loading="lazy" decoding="async"></div>{% endif %}
+      {% if pb_img != '' %}<div class="promo__art"><img src="{{ pb_img | image_width: 960 | escape }}" {% assign ps_widths = '320,480,640,960,1280,1600' %}{% assign ps_sizes = '(min-width: 1248px) 700px, 100vw' %}{% render 'pic-srcset', src: pb_img, widths: ps_widths, sizes: ps_sizes %} alt="{{ section.settings.image_alt | escape }}" width="960" height="300" loading="lazy" decoding="async"></div>{% elsif pb_art != '' %}<div class="promo__art">{% render 'banner-art', key: pb_art, class: 'promo__drawing' %}</div>{% endif %}
     </div>
   </div>
 </section>
@@ -25,8 +25,8 @@
     { "type": "text", "id": "button_label", "label": "Button label", "default": "See deals" },
     { "type": "url", "id": "link", "label": "Button link", "default": "/menu" },
     { "type": "image_picker", "id": "image", "label": "Image" },
-    { "type": "select", "id": "bundled_art", "label": "Bundled artwork when no image is chosen", "default": "none", "options": [
-      { "value": "none", "label": "None" }, { "value": "crispy", "label": "Crispy box" }, { "value": "midnight", "label": "Midnight deal" }, { "value": "family", "label": "Family feast" }
+    { "type": "select", "id": "bundled_art", "label": "Drawing when no image is chosen", "info": "Uses your theme colours.", "default": "none", "options": [
+      { "value": "none", "label": "None" }, { "value": "crispy", "label": "Fries and burger" }, { "value": "midnight", "label": "Pizza and drinks" }, { "value": "family", "label": "Two pizzas and pasta" }
     ] },
     { "type": "text", "id": "image_alt", "label": "Image description", "default": "" }
   ],

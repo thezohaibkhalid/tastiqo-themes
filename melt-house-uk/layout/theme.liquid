@@ -45,14 +45,14 @@
 {% unless head_html contains 'theme.css' %}{{ 'theme.css' | asset_url | stylesheet_tag }}{% endunless %}
 
 {% comment %} ---------- Design tokens from global settings (validated before use) ---------- {% endcomment %}
-{% capture c_primary %}{% render 'css-color', value: s.color_primary, fallback: '#48271C' %}{% endcapture %}
-{% capture c_secondary %}{% render 'css-color', value: s.color_secondary, fallback: '#FDF1DC' %}{% endcapture %}
-{% capture c_accent %}{% render 'css-color', value: s.color_accent, fallback: '#EAA221' %}{% endcapture %}
-{% capture c_bg %}{% render 'css-color', value: s.color_background, fallback: '#F3F4F6' %}{% endcapture %}
+{% capture c_primary %}{% render 'css-color', value: s.color_primary, fallback: '#101D63' %}{% endcapture %}
+{% capture c_secondary %}{% render 'css-color', value: s.color_secondary, fallback: '#FFF8EC' %}{% endcapture %}
+{% capture c_accent %}{% render 'css-color', value: s.color_accent, fallback: '#FFA62B' %}{% endcapture %}
+{% capture c_bg %}{% render 'css-color', value: s.color_background, fallback: '#F8F9FA' %}{% endcapture %}
 {% capture c_surface %}{% render 'css-color', value: s.color_surface, fallback: '#FFFFFF' %}{% endcapture %}
-{% capture c_text %}{% render 'css-color', value: s.color_text, fallback: '#24282B' %}{% endcapture %}
-{% capture c_muted %}{% render 'css-color', value: s.color_text_muted, fallback: '#555B62' %}{% endcapture %}
-{% capture c_border %}{% render 'css-color', value: s.color_border, fallback: '#D9DCE1' %}{% endcapture %}
+{% capture c_text %}{% render 'css-color', value: s.color_text, fallback: '#18213B' %}{% endcapture %}
+{% capture c_muted %}{% render 'css-color', value: s.color_text_muted, fallback: '#626B7E' %}{% endcapture %}
+{% capture c_border %}{% render 'css-color', value: s.color_border, fallback: '#E2E6EE' %}{% endcapture %}
 {% capture c_success %}{% render 'css-color', value: s.color_success, fallback: '#176543' %}{% endcapture %}
 {% capture c_warning %}{% render 'css-color', value: s.color_warning, fallback: '#80530E' %}{% endcapture %}
 {% capture c_error %}{% render 'css-color', value: s.color_error, fallback: '#A71D2A' %}{% endcapture %}

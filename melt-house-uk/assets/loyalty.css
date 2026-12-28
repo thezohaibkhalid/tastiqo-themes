@@ -16,13 +16,13 @@
 .lv-fine { font-size: .8125rem; color: var(--lv-muted); }
 .lv-note { padding: 14px 16px; border-radius: 12px; background: var(--lv-tint); }
 .lv-note.is-good { background: color-mix(in srgb, var(--lv-ok) 12%, var(--lv-surface)); }
-.lv-note.is-bad { background: #fbe9eb; color: #7d1420; }
+.lv-note.is-bad { background: color-mix(in srgb, var(--color-error) 10%, var(--color-surface)); color: var(--color-error); }
 .lv-link { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: inherit; text-decoration: underline; cursor: pointer; }
 
 .lv-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 18px; border: 1px solid var(--lv-brand); border-radius: 10px; background: var(--lv-brand); color: var(--lv-on); font: inherit; font-size: .875rem; font-weight: 600; line-height: 1.2; text-align: center; text-decoration: none; cursor: pointer; transition: filter .15s; }
 .lv-btn:hover { filter: brightness(1.12); text-decoration: none; }
 .lv-btn:disabled { opacity: .5; cursor: default; }
-.lv-btn--light { background: #fff; border-color: #fff; color: #24282b; }
+.lv-btn--light { background: var(--color-surface); border-color: var(--color-surface); color: var(--color-text); }
 .lv-btn--light:hover { filter: brightness(.94); }
 .lv-btn--ghost { background: var(--lv-surface); border-color: var(--lv-line); color: var(--lv-text); justify-self: center; }
 
@@ -34,15 +34,15 @@
 .lv-hero { position: relative; isolation: isolate; overflow: hidden; display: grid; gap: 18px; padding: 24px; border-radius: 20px; background: var(--lv-brand); color: var(--lv-on); }
 .lv-hero::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(120% 140% at 100% 0, color-mix(in srgb, var(--lv-accent) 38%, transparent), transparent 55%); }
 .lv-hero__top { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-weight: 600; min-height: 30px; }
-.lv-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 8px; border-radius: 99px; background: rgba(255, 255, 255, .16); font-size: .8125rem; }
+.lv-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 8px; border-radius: 99px; background: color-mix(in srgb, currentColor 16%, transparent); font-size: .8125rem; }
 .lv-badge .lv-i { width: 16px; height: 16px; }
 .lv-hero__main { display: grid; gap: 22px; }
 .lv-hero__label { font-size: .875rem; opacity: .85; }
 .lv-hero__num { font-size: clamp(2.75rem, 12vw, 3.75rem); font-weight: 700; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .lv-worth { display: inline-block; font-weight: 600; opacity: .95; }
-.lv-goal { display: grid; gap: 10px; align-content: center; padding: 16px; border-radius: 14px; background: rgba(255, 255, 255, .12); font-size: .9375rem; }
+.lv-goal { display: grid; gap: 10px; align-content: center; padding: 16px; border-radius: 14px; background: color-mix(in srgb, currentColor 12%, transparent); font-size: .9375rem; }
 .lv-goal__link { justify-self: start; color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-.lv-hero__notes { display: grid; gap: 8px; padding-top: 16px !important; border-top: 1px solid rgba(255, 255, 255, .18); font-size: .875rem; }
+.lv-hero__notes { display: grid; gap: 8px; padding-top: 16px !important; border-top: 1px solid color-mix(in srgb, currentColor 18%, transparent); font-size: .875rem; }
 .lv-hero__notes li { display: flex; align-items: center; gap: 8px; }
 .lv-hero__notes .lv-i { width: 18px; height: 18px; }
 .lv-hero__note { opacity: .95; }
@@ -50,8 +50,8 @@
 .lv-hero--join > p { max-width: 46ch; opacity: .92; }
 .lv-hero--join > .lv-btn { justify-self: start; min-height: 48px; padding-inline: 24px; font-size: 1rem; }
 .lv-stamps { display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 56px)); gap: 10px; }
-.lv-stamp { display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; border: 2px dashed rgba(255, 255, 255, .45); font-weight: 600; opacity: .8; }
-.lv-stamp.is-on { border: 0; background: #fff; color: #24282b; opacity: 1; }
+.lv-stamp { display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; border: 2px dashed color-mix(in srgb, currentColor 45%, transparent); font-weight: 600; opacity: .8; }
+.lv-stamp.is-on { border: 0; background: var(--color-surface); color: var(--color-text); opacity: 1; }
 
 /* two ways, how you earn */
 .lv-ways, .lv-earn { display: grid; gap: 12px; }

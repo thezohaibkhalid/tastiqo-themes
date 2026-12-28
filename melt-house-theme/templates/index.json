@@ -33,6 +33,9 @@
           "type": "slide",
           "settings": {
             "bundled_art": "crispy",
+            "heading": "Crispy box",
+            "text": "Strips, hot wings, fries and two dips",
+            "button_label": "Order now",
             "alt": "Crispy Box \u2014 strips, hot wings, fries and two dips",
             "link": "/menu"
           }
@@ -42,6 +45,9 @@
           "type": "slide",
           "settings": {
             "bundled_art": "midnight",
+            "heading": "Midnight deal",
+            "text": "Medium pizza, garlic bread and two drinks",
+            "button_label": "Order now",
             "alt": "Midnight deal \u2014 medium pizza, garlic bread and two drinks",
             "link": "/menu"
           }
@@ -51,6 +57,9 @@
           "type": "slide",
           "settings": {
             "bundled_art": "family",
+            "heading": "Family feast",
+            "text": "Two large pizzas, pasta, a side and a drink",
+            "button_label": "Order now",
             "alt": "Family feast \u2014 two large pizzas, pasta, a side and a drink",
             "link": "/menu"
           }
