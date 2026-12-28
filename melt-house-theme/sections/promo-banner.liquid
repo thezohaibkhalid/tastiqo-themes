@@ -10,7 +10,7 @@
         {% if section.settings.text != '' %}<p class="promo__body">{{ section.settings.text | escape | newline_to_br }}</p>{% endif %}
         {% if pb_link != '' and section.settings.button_label != '' %}<a class="btn btn--accent" href="{{ pb_link | escape }}">{{ section.settings.button_label | escape }}</a>{% endif %}
       </div>
-      {% if pb_img != '' %}<div class="promo__art"><img src="{{ pb_img | escape }}" alt="{{ section.settings.image_alt | escape }}" width="960" height="300" loading="lazy" decoding="async"></div>{% endif %}
+      {% if pb_img != '' %}<div class="promo__art"><img src="{{ pb_img | image_width: 960 | escape }}" {% assign ps_widths = '320,480,640,960,1280,1600' %}{% assign ps_sizes = '(min-width: 1248px) 700px, 100vw' %}{% render 'pic-srcset', src: pb_img, widths: ps_widths, sizes: ps_sizes %} alt="{{ section.settings.image_alt | escape }}" width="960" height="300" loading="lazy" decoding="async"></div>{% endif %}
     </div>
   </div>
 </section>

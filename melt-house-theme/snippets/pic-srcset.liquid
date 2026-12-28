@@ -1,0 +1,1 @@
+{% comment %}srcset and sizes attributes for a library picture. Prints nothing for a picture that exists in one size only (older uploads, other sites).{% endcomment %}{%- assign ps_set = src | image_srcset: widths -%}{%- if ps_set contains 'w, ' %}srcset="{{ ps_set | escape }}" sizes="{{ sizes }}"{% endif -%}

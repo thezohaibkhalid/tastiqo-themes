@@ -7,7 +7,7 @@
       {% for deal in bundles limit: 8 %}
       <li>
         <article>
-          {% if deal.image_url and deal.image_url != '' %}<img src="{{ deal.image_url | escape }}" alt="" width="600" height="450" loading="lazy" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px">{% endif %}
+          {% if deal.image_url and deal.image_url != '' %}<img src="{{ deal.image_url | image_width: 640 | escape }}" {% assign ps_widths = '320,480,640,960,1280' %}{% assign ps_sizes = '(min-width: 1248px) 400px, (min-width: 640px) 50vw, 100vw' %}{% render 'pic-srcset', src: deal.image_url, widths: ps_widths, sizes: ps_sizes %} alt="" width="600" height="450" loading="lazy" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px">{% endif %}
           <h3>{{ deal.name | escape }}</h3>
           {% if deal.description and deal.description != '' %}<p class="muted">{{ deal.description | escape }}</p>{% endif %}
           <p><strong>{{ deal.priceMoney }}</strong>{% if deal.savings > 0 %} <span class="muted">Save {{ deal.savingsMoney | escape }}</span>{% endif %}</p>
