@@ -987,7 +987,62 @@
     dlg.addEventListener("touchcancel", function () { settle(false); });
   }
 
-  function start() { showSignedIn(); itemSheetSwipe(); afterSignIn(); book(); rewards(); pointsInCart(); checkoutPoints(); bookingsMine(); gifts(); signInDialog(); accountMenu(); markAddresses(); orderTracker(); ordersList(); window.addEventListener("hashchange", markAddresses); }
+  // While the restaurant is closed: says when it opens, and shows the pop-up
+  // once in a visit. The page offers a fresh start when opening time comes.
+  function closedNotice() {
+    var src = $("[data-closed-info]"); if (!src) return;
+    var info = {}; try { info = JSON.parse(src.textContent || "{}"); } catch (e) {}
+    var days = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    function minutes(t) {
+      var m = /^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i.exec(String(t || "").trim()); if (!m) return null;
+      var h = Number(m[1]); if (m[3]) h = h % 12 + (/pm/i.test(m[3]) ? 12 : 0);
+      return h * 60 + Number(m[2]);
+    }
+    function next() {
+      var day, now;
+      try {
+        var p = {};
+        new Intl.DateTimeFormat("en-GB", { timeZone: info.timezone || undefined, weekday: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).forEach(function (x) { p[x.type] = x.value; });
+        day = days.indexOf(p.weekday); now = Number(p.hour) * 60 + Number(p.minute);
+      } catch (e) { return null; }
+      if (day < 0 || isNaN(now)) return null;
+      for (var d = 0; d <= 7; d++) {
+        var name = days[(day + d) % 7], row = (info.hours || []).filter(function (h) { return h.day === name && !h.closed; })[0];
+        var at = row ? minutes(row.open) : null;
+        if (at == null || (d === 0 && at <= now)) continue;
+        return { wait: d * 1440 + at - now, text: "We open " + (d === 0 ? "today" : d === 1 ? "tomorrow" : "on " + name) + " at " + row.open.replace(/:00(?=\s*[AP]M)/i, "").replace(/\s+/g, "\u00a0") + "." };
+      }
+      return null;
+    }
+    var bar = $("[data-closed-bar]"), dlg = $("[data-closed-dialog]"), opensAt = 0;
+    function say() {
+      var n = next();
+      if (n && !opensAt) opensAt = Date.now() + n.wait * 60000;
+      $$("[data-closed-when]").forEach(function (el) { el.textContent = n ? n.text : ""; if (dlg && dlg.contains(el)) el.hidden = !n; });
+    }
+    function tick() {
+      if (!opensAt || Date.now() < opensAt) { say(); return; }
+      clearInterval(timer);
+      if (dlg && dlg.open) dlg.close();
+      if (!bar) return;
+      bar.classList.add("is-open-now");
+      $("[data-closed-title]", bar).textContent = "We're open now.";
+      $("[data-closed-when]", bar).textContent = "";
+      var link = $("[data-closed-link]", bar); link.textContent = "Start your order"; link.href = location.href;
+      link.addEventListener("click", function (e) { e.preventDefault(); location.reload(); });
+    }
+    say();
+    var timer = setInterval(tick, 30000);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) tick(); });
+    if (!dlg || typeof dlg.showModal !== "function") return;
+    var key = sessionKey().replace(/session$/, "closed-seen");
+    try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, "1"); } catch (e) {}
+    dlg.addEventListener("click", function (e) { if (e.target === dlg || e.target.closest("[data-close-dialog]")) dlg.close(); });
+    dlg.showModal();
+    $("#closed-dialog-title", dlg).focus();
+  }
+
+  function start() { closedNotice(); showSignedIn(); itemSheetSwipe(); afterSignIn(); book(); rewards(); pointsInCart(); checkoutPoints(); bookingsMine(); gifts(); signInDialog(); accountMenu(); markAddresses(); orderTracker(); ordersList(); window.addEventListener("hashchange", markAddresses); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();

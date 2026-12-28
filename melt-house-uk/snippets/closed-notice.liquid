@@ -1,0 +1,36 @@
+{% comment %}Shown while the restaurant is closed: a bar above the header and a pop-up on the first page of a visit. features.js adds the opening time. Texts and colours: Theme settings, "When you are closed".{% endcomment %}
+{% assign cn_closed = false %}{% assign cn_one = true %}
+{% if branch.selected or branch_selector.has_multiple != true %}
+  {% if restaurant.is_open == false %}{% assign cn_closed = true %}{% endif %}
+{% else %}
+  {% assign cn_one = false %}{% assign cn_closed = true %}
+  {% for b in branch_selector.branches %}{% if b.is_open %}{% assign cn_closed = false %}{% endif %}{% endfor %}
+{% endif %}
+{% if cn_closed %}
+{% assign cn_title = s.closed_heading | default: "We're closed right now" %}
+{% assign cn_text = s.closed_text | default: "You can still look through the menu and fill your basket. Ordering starts again as soon as we open." %}
+{% capture cn_bg %}{% render 'css-color', value: s.closed_background, fallback: 'var(--color-error)' %}{% endcapture %}
+{% capture cn_fg %}{% render 'css-color', value: s.closed_text_color, fallback: 'var(--color-surface)' %}{% endcapture %}
+{% if part == 'bar' and s.closed_bar != false %}
+<div class="closed-bar" style="--closed-bg:{{ cn_bg | strip }};--closed-fg:{{ cn_fg | strip }}" role="region" aria-label="Opening times" data-closed-bar>
+  <p class="closed-bar__text">{% render 'icon', name: 'clock', icon_size: 18 %}<span><strong data-closed-title>{{ cn_title | escape }}.</strong> <span data-closed-when></span></span></p>
+  <a class="closed-bar__link" href="{{ routes.locations | default: '/locations' }}" data-closed-link>Opening hours</a>
+</div>
+{% endif %}
+{% if part == 'dialog' %}
+<script type="application/json" data-closed-info>{{ '{' }}"timezone":{{ localization.timezone | json | default: 'null' | replace: '<', '' }},"hours":{% if cn_one %}{{ restaurant.hours | json | default: '[]' | replace: '<', '' }}{% else %}[]{% endif %}{{ '}' }}</script>
+{% unless s.closed_popup == false or request.page_type contains 'customers' or request.page_type == 'checkout' %}
+<dialog class="sheet sheet--center closed-dialog" id="closed-dialog" aria-labelledby="closed-dialog-title" aria-describedby="closed-dialog-when closed-dialog-text" style="--closed-bg:{{ cn_bg | strip }};--closed-fg:{{ cn_fg | strip }}" data-closed-dialog>
+  <button type="button" class="icon-btn closed-dialog__close" data-close-dialog aria-label="Close">{% render 'icon', name: 'close', icon_size: 20 %}</button>
+  <div class="closed-dialog__body">
+    <span class="closed-dialog__icon">{% render 'icon', name: 'clock', icon_size: 34 %}</span>
+    <h2 class="closed-dialog__title" id="closed-dialog-title" tabindex="-1">{{ cn_title | escape }}</h2>
+    <p class="closed-dialog__when" id="closed-dialog-when" data-closed-when hidden></p>
+    <p class="closed-dialog__text" id="closed-dialog-text">{{ cn_text | escape }}</p>
+    <button type="button" class="btn btn--accent btn--block btn--lg" data-close-dialog>{{ s.closed_button | default: 'Browse the menu' | escape }}</button>
+    <a class="btn btn--ghost btn--block" href="{{ routes.locations | default: '/locations' }}">See opening hours</a>
+  </div>
+</dialog>
+{% endunless %}
+{% endif %}
+{% endif %}
