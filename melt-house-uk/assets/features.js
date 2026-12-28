@@ -927,7 +927,67 @@
     tick();
   }
 
-  function start() { showSignedIn(); afterSignIn(); book(); rewards(); pointsInCart(); checkoutPoints(); bookingsMine(); gifts(); signInDialog(); accountMenu(); markAddresses(); orderTracker(); ordersList(); window.addEventListener("hashchange", markAddresses); }
+  // Product pop-up on a phone: swipe down to close, and it slides down however it is closed.
+  function itemSheetSwipe() {
+    var dlg = $("[data-item-dialog]"); if (!dlg || !window.matchMedia) return;
+    var phone = matchMedia("(max-width: 767px)"), calm = matchMedia("(prefers-reduced-motion: reduce)");
+    var t0 = null, closing = false;
+    function place(y) {
+      dlg.style.transform = y ? "translateY(" + y + "px)" : "";
+      dlg.style.setProperty("--sheet-dim", String(Math.max(0, 1 - y / (dlg.offsetHeight || 1))));
+    }
+    function clear() { closing = false; t0 = null; dlg.classList.remove("is-dragging", "is-sliding"); dlg.style.transform = ""; dlg.style.removeProperty("--sheet-dim"); }
+    function slideAway() {
+      if (closing || !dlg.open) return;
+      if (!phone.matches || calm.matches) { dlg.close(); return; }
+      closing = true;
+      dlg.classList.remove("is-dragging"); dlg.classList.add("is-sliding");
+      void dlg.offsetHeight;
+      place(dlg.offsetHeight);
+      setTimeout(function () { if (closing && dlg.open) dlg.close(); clear(); }, 240);
+    }
+    dlg.addEventListener("close", clear);
+    dlg.addEventListener("cancel", function (e) { if (phone.matches && !calm.matches) { e.preventDefault(); slideAway(); } });
+    document.addEventListener("click", function (e) {
+      if (!dlg.open || !phone.matches || calm.matches || !e.target.closest) return;
+      var away = false;
+      if (e.target === dlg && e.detail > 0) { var r = dlg.getBoundingClientRect(); away = e.clientY < r.top; }
+      if (away || (dlg.contains(e.target) && e.target.closest("[data-close-dialog]"))) { e.preventDefault(); e.stopPropagation(); slideAway(); }
+    }, true);
+    dlg.addEventListener("touchstart", function (e) {
+      t0 = null;
+      if (closing || !phone.matches || e.touches.length !== 1 || e.target === dlg || e.target.closest("textarea, select, input[type=range]")) return;
+      var list = e.target.closest(".item-sheet__scroll");
+      if (list && list.scrollTop > 0) return;
+      t0 = { x: e.touches[0].clientX, y: e.touches[0].clientY, at: Date.now(), from: 0, dy: 0, on: false };
+    }, { passive: true });
+    dlg.addEventListener("touchmove", function (e) {
+      if (!t0) return;
+      if (e.touches.length !== 1) { settle(false); return; }
+      var dx = e.touches[0].clientX - t0.x, dy = e.touches[0].clientY - t0.y;
+      if (!t0.on) {
+        if (!dx && !dy) return;
+        if (dy <= 0 || Math.abs(dx) > dy || !e.cancelable) { t0 = null; return; }
+        t0.on = true; dlg.classList.remove("is-sliding"); dlg.classList.add("is-dragging");
+      }
+      if (e.cancelable) e.preventDefault();
+      var now = Date.now();
+      if (now - t0.at > 60) { t0.at = now; t0.from = t0.dy; }
+      t0.dy = Math.max(0, dy); place(t0.dy);
+    }, { passive: false });
+    function settle(done) {
+      var g = t0; t0 = null;
+      if (!g || !g.on) return;
+      var fast = g.dy > 40 && (g.dy - g.from) / Math.max(16, Date.now() - g.at) > 0.4;
+      if (done && (fast || g.dy > Math.min(140, dlg.offsetHeight * 0.25))) { slideAway(); return; }
+      dlg.classList.remove("is-dragging"); dlg.classList.add("is-sliding"); void dlg.offsetHeight; place(0);
+      setTimeout(function () { if (!closing && !t0) dlg.classList.remove("is-sliding"); }, 240);
+    }
+    dlg.addEventListener("touchend", function () { settle(true); });
+    dlg.addEventListener("touchcancel", function () { settle(false); });
+  }
+
+  function start() { showSignedIn(); itemSheetSwipe(); afterSignIn(); book(); rewards(); pointsInCart(); checkoutPoints(); bookingsMine(); gifts(); signInDialog(); accountMenu(); markAddresses(); orderTracker(); ordersList(); window.addEventListener("hashchange", markAddresses); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();
