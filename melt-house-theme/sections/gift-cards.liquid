@@ -1,19 +1,28 @@
 {% comment %}Buy a gift card on the platform page, or check a balance here.{% endcomment %}
 {% if gift_cards.enabled %}
 <section class="section" id="gift-cards" aria-labelledby="gifts-{{ section.id }}">
-  <div class="container gift-card">
-    <div>
-      <h2 class="section-title" id="gifts-{{ section.id }}">{{ section.settings.title | default: 'Gift cards' | escape }}</h2>
-      <p>Give someone a meal at {{ restaurant.name | escape }}.</p>
-      <a class="btn btn--primary" href="{{ gift_cards.url | default: '/gift-cards' | escape }}">Buy a gift card</a>
+  <div class="container">
+    <div class="gift-block">
+      {% assign gd = gift_cards.designs | first %}
+      <div class="gift-block__art{% if gd.image_url %} has-img{% elsif gd.art and gd.art != '' %} has-art{% endif %}" aria-hidden="true"{% if gd.image_url %} style="background-image:linear-gradient(180deg,rgba(0,0,0,.5),rgba(0,0,0,.06) 45%,rgba(0,0,0,.72)),url('{{ gd.image_url | image_width: 960 | escape }}'),{{ gd.background | escape }};color:#fff"{% elsif gd.art and gd.art != '' %} style="background-image:url('/rewards-assets/art-{{ gd.art | escape }}.svg'),{{ gd.background | escape }};color:{{ gd.text_color | default: '#ffffff' | escape }}"{% endif %}><span>{{ restaurant.name | escape }}</span><span>{{ gd.headline | default: 'A gift for you' | escape }}</span></div>
+      <div class="gift-block__text">
+        <h2 class="section-title" id="gifts-{{ section.id }}">{{ section.settings.title | default: 'Gift cards' | escape }}</h2>
+        {% if gift_cards.can_buy == false %}
+        <p>Give someone a meal at {{ restaurant.name | escape }}. Buy one at the counter and spend it here or in the restaurant.</p>
+        {% else %}
+        <p>Give someone a meal at {{ restaurant.name | escape }}. We email it straight away, or on the day you choose.</p>
+        <a class="btn btn--primary" href="{{ gift_cards.url | default: '/gift-cards' | escape }}">Buy a gift card</a>
+        {% endif %}
+        <form data-mh-gift>
+          <label for="gift-code-{{ section.id }}">Check a balance</label>
+          <div class="gift-block__row">
+            <input id="gift-code-{{ section.id }}" type="text" name="code" autocomplete="off" placeholder="Card code" required>
+            <button class="btn btn--ghost" type="submit">Check</button>
+          </div>
+          <p data-mh-gift-out role="status"></p>
+        </form>
+      </div>
     </div>
-    <form data-mh-gift>
-      <label>Check a balance
-        <input type="text" name="code" autocomplete="off" placeholder="Card code" required>
-      </label>
-      <button class="btn btn--primary" type="submit">Check balance</button>
-      <p data-mh-gift-out class="muted" role="status"></p>
-    </form>
   </div>
 </section>
 {% endif %}
