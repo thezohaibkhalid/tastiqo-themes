@@ -70,96 +70,6 @@
     });
   }
 
-  function book() {
-    $$("[data-mh-book]").forEach(function (sec) {
-      var form = $("form", sec);
-      if (!form) return;
-      if (!token()) {
-        form.innerHTML = "<p>Sign in to book a table.</p><a class=\"btn btn--primary\" href=\"" + signInHref() + "\">Sign in</a>";
-        return;
-      }
-      var base = sec.getAttribute("data-api") || "/api/storefront/bookings";
-      var timesEl = $("[data-mh-book-times]", sec);
-      var go = $("[data-mh-book-go]", sec);
-      var datesEl = $("[data-mh-book-dates]", sec);
-      var st = { party: +(form.elements.party.value || 2), date: form.elements.date.value, time: "" };
-      function branchId() { return form.elements.branch ? form.elements.branch.value : ""; }
-      function href() {
-        return (form.getAttribute("action") || "/book") + "?" + ["branch=" + encodeURIComponent(branchId()), "party=" + st.party, "date=" + encodeURIComponent(st.date), st.time ? "time=" + encodeURIComponent(st.time) : ""].filter(Boolean).join("&");
-      }
-      function paintGo() {
-        go.href = href();
-        go.textContent = st.time ? "Book " + st.time + " for " + st.party : "Choose a time";
-        go.setAttribute("aria-disabled", st.time ? "false" : "true");
-      }
-      function load() {
-        st.time = "";
-        paintGo();
-        timesEl.innerHTML = "<p class=\"muted\">Finding tables…</p>";
-        fetch(base + "/availability?branch_id=" + encodeURIComponent(branchId()) + "&date=" + encodeURIComponent(st.date) + "&party_size=" + st.party, { credentials: "same-origin" })
-          .then(function (r) { return r.json().then(function (b) { return { ok: r.ok, body: b }; }); })
-          .then(function (res) {
-            var slots = res.ok ? (res.body.slots || []).filter(function (s) { return s.available; }) : [];
-            if (!res.ok || !slots.length) {
-              timesEl.innerHTML = "<p class=\"muted\">No tables at that time. <a href=\"" + esc(href()) + "\">Open the booking page</a></p>";
-              return;
-            }
-            timesEl.innerHTML = "<div class=\"book-slots\" role=\"radiogroup\" aria-label=\"Time\">" + slots.slice(0, 16).map(function (s) {
-              return "<button type=\"button\" class=\"book-chip\" role=\"radio\" aria-checked=\"false\" data-time=\"" + esc(s.time) + "\">" + esc(s.time) + "</button>";
-            }).join("") + "</div>";
-          })
-          .catch(function () {
-            timesEl.innerHTML = "<p class=\"muted\"><a href=\"" + esc(href()) + "\">Open the booking page</a></p>";
-          });
-      }
-      if (datesEl) {
-        var today = sec.getAttribute("data-today") || "";
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(today)) today = new Date().toISOString().slice(0, 10);
-        var t0 = Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10));
-        var html = "";
-        for (var i = 0; i < 7; i++) {
-          var dt = new Date(t0 + i * 864e5);
-          var iso = dt.toISOString().slice(0, 10);
-          var label = i === 0 ? "Today" : i === 1 ? "Tomorrow" : dt.toLocaleDateString(undefined, { weekday: "short", timeZone: "UTC" });
-          html += "<button type=\"button\" class=\"book-chip\" role=\"radio\" aria-checked=\"" + (iso === st.date) + "\" data-date=\"" + iso + "\"><span>" + esc(label) + "</span> " + esc(dt.toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone: "UTC" })) + "</button>";
-        }
-        datesEl.innerHTML = html;
-        if (!st.date) st.date = today;
-      }
-      sec.addEventListener("click", function (e) {
-        var p = e.target.closest && e.target.closest("[data-party]");
-        var dt = e.target.closest && e.target.closest("[data-date]");
-        var t = e.target.closest && e.target.closest("[data-time]");
-        if (p) {
-          st.party = +p.getAttribute("data-party");
-          form.elements.party.value = st.party;
-          $$("[data-party]", sec).forEach(function (b) { b.setAttribute("aria-checked", String(b === p)); });
-          load();
-        }
-        if (dt) {
-          st.date = dt.getAttribute("data-date");
-          form.elements.date.value = st.date;
-          $$("[data-date]", sec).forEach(function (b) { b.setAttribute("aria-checked", String(b === dt)); });
-          load();
-        }
-        if (t) {
-          st.time = t.getAttribute("data-time");
-          $$("[data-time]", sec).forEach(function (b) { b.setAttribute("aria-checked", String(b === t)); });
-          paintGo();
-        }
-        if (e.target.closest && e.target.closest("[data-mh-book-go]") && !st.time) e.preventDefault();
-      });
-      form.addEventListener("change", function (e) {
-        if (e.target.name === "date") { st.date = e.target.value; load(); }
-        if (e.target.name === "party") { st.party = +e.target.value; load(); }
-        if (e.target.name === "branch") load();
-      });
-      var submit = $("button[type=submit]", form);
-      if (submit) submit.hidden = true;
-      load();
-    });
-  }
-
   function storeKey(name) {
     var data = site();
     return "rs:" + ((data.restaurant && data.restaurant.id) || location.host) + ":" + name;
@@ -411,11 +321,12 @@
       .then(function (res) {
         if (!res.ok) return;
         var list = Array.isArray(res.body) ? res.body : ((res.body && (res.body.bookings || res.body.data)) || []);
+        if (!list.length) return;
         box.hidden = false;
-        $("[data-mh-mybookings-list]", box).innerHTML = list.length ? list.slice(0, 5).map(function (b) {
-          var when = b.starts_at ? new Date(b.starts_at).toLocaleString() : "";
-          return "<li><strong>" + esc(when) + "</strong> · " + esc(b.party_size) + " guests · " + esc(b.status) + (b.manage_url ? " · <a href=\"" + esc(b.manage_url) + "\">Manage</a>" : "") + "</li>";
-        }).join("") : "<li>No bookings yet.</li>";
+        $("[data-mh-mybookings-list]", box).innerHTML = list.slice(0, 5).map(function (b) {
+          var when = b.starts_at ? new Date(b.starts_at).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: (site().localization || {}).timezone || undefined }) : "";
+          return "<li><strong>" + esc(when) + "</strong> · " + esc(b.party_size) + (b.party_size === 1 ? " person · " : " people · ") + esc({ requested: "Waiting for the restaurant to confirm", confirmed: "Confirmed", reminded: "Confirmed", arrived: "Arrived", seated: "Seated", completed: "Completed", no_show: "Missed", cancelled: "Cancelled" }[b.status] || b.status) + (b.manage_url ? " · <a href=\"" + esc(b.manage_url) + "\">Manage</a>" : "") + "</li>";
+        }).join("");
       }).catch(function () {});
   }
 
@@ -1042,7 +953,15 @@
     $("#closed-dialog-title", dlg).focus();
   }
 
-  function start() { closedNotice(); showSignedIn(); itemSheetSwipe(); afterSignIn(); book(); rewards(); pointsInCart(); checkoutPoints(); bookingsMine(); gifts(); signInDialog(); accountMenu(); markAddresses(); orderTracker(); ordersList(); window.addEventListener("hashchange", markAddresses); }
+  // For booking.js, which signs a guest in as part of the booking.
+  window.mhSession = {
+    token: token,
+    refresh: refreshSession,
+    customer: function () { var ses = session(); return (ses && ses.customer) || {}; },
+    save: function (body) { saveSession(body); showSignedIn(); }
+  };
+
+  function start() { closedNotice(); showSignedIn(); itemSheetSwipe(); afterSignIn(); rewards(); pointsInCart(); checkoutPoints(); bookingsMine(); gifts(); signInDialog(); accountMenu(); markAddresses(); orderTracker(); ordersList(); window.addEventListener("hashchange", markAddresses); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();

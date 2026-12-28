@@ -1,0 +1,83 @@
+{% comment %}Book a table pop-up: branch, guests, date and time, then the guest's details. booking.js fills it in. Texts and colours: Theme settings, "Table booking".{% endcomment %}
+{% if bookings.any_branch and s.booking_popup != false %}
+{% capture bd_bg %}{% render 'css-color', value: s.booking_background, fallback: 'var(--color-accent)' %}{% endcapture %}
+{% capture bd_fg %}{% render 'css-color', value: s.booking_text_color, fallback: 'var(--on-accent)' %}{% endcapture %}
+<dialog class="sheet sheet--center book-dialog" id="book-dialog" aria-labelledby="book-dialog-title" style="--book-bg:{{ bd_bg | strip }};--book-fg:{{ bd_fg | strip }}" data-book-dialog data-api="{{ bookings.api | default: '/api/storefront/bookings' | escape }}" data-page="{{ bookings.base_url | default: '/book' | escape }}" data-branch="{{ branch.id | escape }}" data-request-text="{{ s.booking_request_text | default: "We'll call you to confirm your table." | escape }}">
+  <div class="sheet__head sheet__head--plain">
+    <button type="button" class="icon-btn" data-book-back aria-label="Back" hidden>{% render 'icon', name: 'chevron-left', icon_size: 20 %}</button>
+    <h2 class="sheet__title book-dialog__title" id="book-dialog-title" tabindex="-1" data-book-title data-start="{{ s.booking_heading | default: 'Book a table' | escape }}">{{ s.booking_heading | default: 'Book a table' | escape }}</h2>
+    <button type="button" class="icon-btn" data-book-close aria-label="Close">{% render 'icon', name: 'close', icon_size: 20 %}</button>
+  </div>
+
+  <div class="sheet__body" data-book-step="pick">
+    {% if s.booking_text != nil and s.booking_text != '' %}<p class="muted book-dialog__intro">{{ s.booking_text | escape }}</p>{% endif %}
+    <fieldset class="book-group" data-book-branches-group hidden>
+      <legend>Which branch?</legend>
+      <div class="book-branches" data-book-branches></div>
+    </fieldset>
+    <p class="book-note" data-book-message hidden></p>
+    <fieldset class="book-group">
+      <legend>How many people?</legend>
+      <div class="book-row" data-book-parties></div>
+      <p class="book-hint" data-book-larger></p>
+    </fieldset>
+    <fieldset class="book-group">
+      <legend>Which day?</legend>
+      <div class="book-row book-row--days" data-book-dates></div>
+      <label class="book-other"><span>Another day</span><input class="input" type="date" data-book-other-date></label>
+    </fieldset>
+    <fieldset class="book-group">
+      <legend>What time?</legend>
+      <div data-book-times aria-live="polite"></div>
+    </fieldset>
+  </div>
+  <div class="sheet__foot" data-book-step="pick">
+    <p class="form-error" role="alert" data-book-error></p>
+    <button type="button" class="btn btn--block btn--lg book-btn" data-book-next disabled>Choose a time</button>
+  </div>
+
+  <form class="book-dialog__form" data-book-step="details" data-book-details novalidate hidden>
+    <div class="sheet__body">
+      <p class="book-summary" data-book-summary></p>
+      <label class="field"><span class="field__label">Name</span><input class="input" name="name" autocomplete="name" maxlength="120" required></label>
+      <label class="field"><span class="field__label">Mobile number</span><input class="input" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" required><span class="field__hint">So the restaurant can call you about your table.</span></label>
+      <label class="field"><span class="field__label">Email</span><input class="input" name="email" type="email" autocomplete="email" maxlength="320" required><span class="field__hint">For your confirmation and a link to change or cancel.</span></label>
+      <details class="book-extra"><summary>Occasion, allergies or a request <span class="muted">(optional)</span></summary>
+        <label class="field"><span class="field__label">Occasion</span><select class="input" name="occasion"><option value="">None</option><option value="birthday">Birthday</option><option value="anniversary">Anniversary</option><option value="date">Date night</option><option value="business">Business</option><option value="celebration">Celebration</option></select></label>
+        <label class="field"><span class="field__label">Allergies or dietary needs</span><input class="input" name="allergies" maxlength="300"></label>
+        <label class="field"><span class="field__label">Anything else?</span><textarea class="input" name="notes" rows="2" maxlength="500" placeholder="High chair, window table…"></textarea></label>
+      </details>
+      <div class="visually-hidden" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>
+    </div>
+    <div class="sheet__foot">
+      <p class="form-error" role="alert" data-book-error></p>
+      <button type="submit" class="btn btn--block btn--lg book-btn">Book this table</button>
+    </div>
+  </form>
+
+  <form class="book-dialog__form" data-book-step="code" data-book-code novalidate hidden>
+    <div class="sheet__body">
+      <p class="book-summary" data-book-summary></p>
+      <p data-book-code-text></p>
+      <label class="field"><span class="field__label">6-digit code</span><input class="input input--otp" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
+      <p class="muted small">You can leave to look for the code. This screen will be here when you come back.</p>
+      <button class="link-btn" type="button" data-book-resend>Resend code</button>
+    </div>
+    <div class="sheet__foot">
+      <p class="form-error" role="alert" data-book-error></p>
+      <button type="submit" class="btn btn--block btn--lg book-btn">Confirm and book</button>
+    </div>
+  </form>
+
+  <div class="sheet__body book-done" data-book-step="done" hidden>
+    <span class="book-done__icon" data-book-done-wait>{% render 'icon', name: 'clock', icon_size: 34 %}</span>
+    <span class="book-done__icon book-done__icon--ok" data-book-done-ok hidden>{% render 'icon', name: 'check', icon_size: 34 %}</span>
+    <p class="book-done__lead" data-book-done-lead></p>
+    <dl class="book-done__list" data-book-done-list></dl>
+    <a class="btn btn--ghost btn--block" data-book-done-manage hidden>Change or cancel</a>
+    <a class="btn btn--ghost btn--block" data-book-done-call hidden>{% render 'icon', name: 'phone', icon_size: 18 %}<span></span></a>
+    <button type="button" class="btn btn--block btn--lg book-btn" data-book-close>Done</button>
+  </div>
+</dialog>
+<script src="{{ 'booking.js' | asset_url }}" defer></script>
+{% endif %}

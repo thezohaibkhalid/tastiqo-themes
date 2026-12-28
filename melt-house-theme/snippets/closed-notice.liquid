@@ -28,6 +28,7 @@
     <p class="closed-dialog__when" id="closed-dialog-when" data-closed-when hidden></p>
     <p class="closed-dialog__text" id="closed-dialog-text">{{ cn_text | escape }}</p>
     <button type="button" class="btn btn--accent btn--block btn--lg" data-close-dialog>{{ s.closed_button | default: 'Browse the menu' | escape }}</button>
+    {% render 'book-button', bookings: bookings, s: s, class: 'btn btn--ghost btn--block' %}
     <a class="btn btn--ghost btn--block" href="{{ routes.locations | default: '/locations' }}">See opening hours</a>
   </div>
 </dialog>

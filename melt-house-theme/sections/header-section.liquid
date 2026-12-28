@@ -38,6 +38,7 @@
     </nav>
 
     <div class="site-header__actions">
+      {% if s.booking_header != false %}{% render 'book-button', bookings: bookings, s: s, class: 'book-link' %}{% endif %}
       {% if s.show_search != false %}
       <a class="icon-btn icon-btn--on-dark" href="{{ routes.search | default: '/search' }}" aria-label="Search the menu"{% if request.page_type == 'search' %} aria-current="page"{% endif %}>{% render 'icon', name: 'search' %}</a>
       {% endif %}
@@ -72,6 +73,7 @@
         {% render 'nav-item', link: link, routes: routes, nav_style: 'drawer' %}
       {% endfor %}
       {% if section.settings.show_location %}<li><a href="{{ routes.locations | default: '/locations' }}" data-open-location>Delivery or takeaway</a></li>{% endif %}
+      {% if bookings.any_branch and s.booking_popup != false %}<li>{% render 'book-button', bookings: bookings, s: s, class: 'nav-dialog__book' %}</li>{% endif %}
       {% if s.show_search != false %}<li><a href="{{ routes.search | default: '/search' }}">Search</a></li>{% endif %}
       <li><a href="{{ routes.cart | default: '/cart' }}">Cart <span class="nav-dialog__count" data-cart-count>0</span></a></li>
       <li data-mh-when-signed hidden><a href="{{ routes.account | default: '/account' }}">My Profile</a></li>

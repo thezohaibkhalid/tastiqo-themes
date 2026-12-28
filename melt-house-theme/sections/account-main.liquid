@@ -9,6 +9,11 @@
       <div class="account-grid" data-account-root>
         {% render 'account-loading', kind: 'profile' %}
       </div>
+      <section class="card my-bookings" id="bookings" aria-labelledby="my-bookings-title" data-mh-mybookings hidden>
+        <h2 id="my-bookings-title">Table bookings</h2>
+        <ul class="my-bookings__list" role="list" data-mh-mybookings-list></ul>
+        {% render 'book-button', bookings: bookings, s: theme.settings, class: 'btn btn--ghost' %}
+      </section>
     </div>
   </div>
 </div>
