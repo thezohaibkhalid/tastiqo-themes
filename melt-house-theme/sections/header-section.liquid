@@ -1,5 +1,5 @@
 {% assign s = theme.settings %}
-{% assign hs_logo = s.logo_image | default: restaurant.logo | default: '' %}
+{% assign hs_logo = s.logo_image | default: restaurant.logo | default: '' %}{% assign hs_logo_sizes = s.logo_width | default: 120 | append: 'px' %}
 {% assign hs_menu_style = s.mobile_menu_style | default: 'drawer' %}
 {% assign hs_tiles = section.settings.map_tile_url | default: '' | strip %}
 {% assign hs_tiles_scheme = hs_tiles | slice: 0, 8 | downcase %}
@@ -12,7 +12,7 @@
 
     <a class="site-logo" href="{{ routes.home | default: '/' }}"{% if request.page_type == 'index' %} aria-current="page"{% endif %}>
       {% if hs_logo != '' %}
-        <img src="{{ hs_logo | escape }}" alt="{{ restaurant.name | escape }}" width="{{ s.logo_width | default: 120 }}" height="40" class="site-logo__img">
+        <img src="{{ hs_logo | image_width: 480 | escape }}" {% assign ps_widths = '160,320,480,640' %}{% assign ps_sizes = hs_logo_sizes %}{% render 'pic-srcset', src: hs_logo, widths: ps_widths, sizes: ps_sizes %} alt="{{ restaurant.name | escape }}" width="{{ s.logo_width | default: 120 }}" height="40" class="site-logo__img">
       {% else %}
         <span class="site-logo__mark">{% render 'icon', name: 'logo', icon_size: 22 %}</span><span class="site-logo__text">{{ restaurant.name | escape }}</span>
       {% endif %}
@@ -63,7 +63,7 @@
 
 <dialog class="nav-dialog nav-dialog--{{ hs_menu_style | escape }}" id="nav-dialog" aria-label="Site menu" data-nav-dialog>
   <div class="nav-dialog__head">
-    <span class="brand-chip brand-chip--on-dark">{% render 'icon', name: 'logo', icon_size: 22 %}<span>{{ restaurant.name | escape }}</span></span>
+    {% if hs_logo != '' %}<a class="nav-dialog__logo" href="{{ routes.home | default: '/' }}"><img src="{{ hs_logo | image_width: 480 | escape }}" {% assign ps_widths = '160,320,480,640' %}{% assign ps_sizes = hs_logo_sizes %}{% render 'pic-srcset', src: hs_logo, widths: ps_widths, sizes: ps_sizes %} alt="{{ restaurant.name | escape }}" width="{{ s.logo_width | default: 120 }}" height="40" class="site-logo__img"></a>{% else %}<span class="brand-chip brand-chip--on-dark">{% render 'icon', name: 'logo', icon_size: 22 %}<span>{{ restaurant.name | escape }}</span></span>{% endif %}
     <button type="button" class="icon-btn icon-btn--on-dark" data-close-dialog aria-label="Close menu">{% render 'icon', name: 'close' %}</button>
   </div>
   <nav aria-label="Mobile">
@@ -102,6 +102,8 @@
     <label class="field"><span class="field__label">Code</span><input class="input" name="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
     <p class="form-error" data-sign-in-code-error role="alert"></p>
     <button class="btn btn--primary btn--block" type="submit">Sign in</button>
+    <p class="muted small sign-in-dialog__hint">You can leave to check your email. This screen will be here when you come back.</p>
+    <button class="link-btn" type="button" data-sign-in-resend>Resend code</button>
     <button class="btn btn--ghost btn--block" type="button" data-sign-in-back>Use a different email</button>
   </form>
 </dialog>
