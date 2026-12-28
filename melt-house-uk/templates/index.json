@@ -112,6 +112,13 @@
     "footer": {
       "type": "footer-section",
       "settings": {}
+    },
+    "booking": {
+      "type": "book-table",
+      "settings": {
+        "title": "Eating in? Book a table",
+        "text": "Choose your branch, day and time. We'll save your table."
+      }
     }
   },
   "header_order": [
@@ -122,6 +129,7 @@
     "hero",
     "categories",
     "popular",
+    "booking",
     "promo",
     "menu",
     "social"

@@ -28,6 +28,7 @@
           {% else %}
           <a class="btn btn--primary" href="{{ routes.menu | default: '/menu' }}">See the menu</a>
           {% endunless %}
+          {% for bb in bookings.branches %}{% if bb.id == l.id %}{% render 'book-button', bookings: bookings, s: theme.settings, class: 'btn btn--ghost', branch_id: l.id %}{% endif %}{% endfor %}
           {% if lm_maps != '' %}<a class="btn btn--ghost" href="{{ lm_maps | escape }}" target="_blank" rel="noopener noreferrer">{% render 'icon', name: 'map', icon_size: 18 %}<span>Directions<span class="visually-hidden"> to {{ l.name | escape }} (opens in a new tab)</span></span></a>{% endif %}
         </div>
       </li>

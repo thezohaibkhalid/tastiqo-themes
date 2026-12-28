@@ -100,13 +100,14 @@
 {% if layout_parts.size == 2 %}{% assign header_html = layout_parts.first %}{% assign body_html = layout_parts.last %}{% else %}{% assign header_html = '' %}{% assign body_html = content_for_layout %}{% endif %}
 {% assign foot_parts = body_html | split: '<!--mh:footer-start-->' %}
 {% if foot_parts.size == 2 %}{% assign main_html = foot_parts.first %}{% assign footer_html = foot_parts.last %}{% else %}{% assign main_html = body_html %}{% assign footer_html = '' %}{% endif %}
-{% render 'closed-notice', part: 'bar', s: s, restaurant: restaurant, branch: branch, branch_selector: branch_selector, localization: localization, routes: routes, request: request %}
+{% render 'closed-notice', part: 'bar', s: s, restaurant: restaurant, branch: branch, branch_selector: branch_selector, localization: localization, routes: routes, request: request, bookings: bookings %}
 {{ header_html }}
 <main id="main" tabindex="-1">
 {{ main_html }}
 </main>
 {{ footer_html }}
-{% render 'closed-notice', part: 'dialog', s: s, restaurant: restaurant, branch: branch, branch_selector: branch_selector, localization: localization, routes: routes, request: request %}
+{% render 'closed-notice', part: 'dialog', s: s, restaurant: restaurant, branch: branch, branch_selector: branch_selector, localization: localization, routes: routes, request: request, bookings: bookings %}
+{% if request.page_type != 'checkout' %}{% render 'book-dialog', bookings: bookings, s: s, branch: branch %}{% endif %}
 {% render 'global-dialogs', restaurant: restaurant, branch: branch, branch_selector: branch_selector, routes: routes %}
 <div class="visually-hidden" aria-live="polite" aria-atomic="true" data-live-polite></div>
 <div class="visually-hidden" aria-live="assertive" aria-atomic="true" data-live-assertive></div>
