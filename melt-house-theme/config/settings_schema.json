@@ -66,6 +66,18 @@
     ]
   },
   {
+    "name": "When you are closed",
+    "settings": [
+      { "type": "checkbox", "id": "closed_popup", "label": "Show a pop-up when a customer arrives", "default": true },
+      { "type": "checkbox", "id": "closed_bar", "label": "Show a bar at the top of every page", "default": true },
+      { "type": "text", "id": "closed_heading", "label": "Heading", "default": "We're closed right now" },
+      { "type": "textarea", "id": "closed_text", "label": "Pop-up text", "info": "The next opening time is added for you, from your opening hours.", "default": "You can still look through the menu and fill your basket. Ordering starts again as soon as we open." },
+      { "type": "text", "id": "closed_button", "label": "Pop-up button", "default": "Browse the menu" },
+      { "type": "color", "id": "closed_background", "label": "Bar background", "info": "Leave empty to use your theme's error colour.", "default": "" },
+      { "type": "color", "id": "closed_text_color", "label": "Bar text", "info": "Leave empty to use your theme colours.", "default": "" }
+    ]
+  },
+  {
     "name": "Social and maps",
     "settings": [
       { "type": "url", "id": "social_instagram", "label": "Instagram" },
