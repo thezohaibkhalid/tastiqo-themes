@@ -80,12 +80,14 @@
   {
     "name": "Table booking",
     "settings": [
-      { "type": "paragraph", "content": "Shows once you have added tables in your dashboard, under Settings, Tables. Opening hours and rules are in Bookings settings." },
+      { "type": "paragraph", "content": "Shows once you have added tables in your dashboard, under Settings, Tables. Opening hours, the most people in one booking and other rules are in Bookings settings." },
       { "type": "checkbox", "id": "booking_popup", "label": "Let customers book a table", "default": true },
       { "type": "checkbox", "id": "booking_header", "label": "Show the button in the header (large screens)", "default": true },
       { "type": "text", "id": "booking_button", "label": "Button text", "default": "Book a table" },
       { "type": "text", "id": "booking_heading", "label": "Pop-up heading", "default": "Book a table" },
       { "type": "textarea", "id": "booking_text", "label": "Pop-up text", "default": "" },
+      { "type": "checkbox", "id": "booking_show_image", "label": "Show a picture in the pop-up", "default": true },
+      { "type": "image_picker", "id": "booking_image", "label": "Pop-up picture (wide, 1040 × 400)", "info": "Use a photo of your own tables. Until you add one, a sample picture is shown." },
       { "type": "text", "id": "booking_request_text", "label": "Message after booking", "info": "Shown while the booking waits for you to call and confirm.", "default": "We'll call you to confirm your table." },
       { "type": "color", "id": "booking_background", "label": "Button colour", "info": "Leave empty to use your accent colour.", "default": "" },
       { "type": "color", "id": "booking_text_color", "label": "Button text colour", "info": "Leave empty to use your theme colours.", "default": "" }

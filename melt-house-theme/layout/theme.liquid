@@ -107,7 +107,7 @@
 </main>
 {{ footer_html }}
 {% render 'closed-notice', part: 'dialog', s: s, restaurant: restaurant, branch: branch, branch_selector: branch_selector, localization: localization, routes: routes, request: request, bookings: bookings %}
-{% if request.page_type != 'checkout' %}{% render 'book-dialog', bookings: bookings, s: s, branch: branch %}{% endif %}
+{% if request.page_type != 'checkout' %}{% render 'booking-settings', bookings: bookings, s: s, branch: branch %}{% endif %}
 {% render 'global-dialogs', restaurant: restaurant, branch: branch, branch_selector: branch_selector, routes: routes %}
 <div class="visually-hidden" aria-live="polite" aria-atomic="true" data-live-polite></div>
 <div class="visually-hidden" aria-live="assertive" aria-atomic="true" data-live-assertive></div>

@@ -4,9 +4,11 @@
 {% endcomment %}
 {% assign s = section.settings %}
 {% if bookings.any_branch and theme.settings.booking_popup != false %}
+{% capture bt_img %}{% if s.show_image != false %}{% render 'safe-url', url: s.image %}{% endif %}{% endcapture %}{% assign bt_img = bt_img | strip %}
 <section class="section" aria-labelledby="book-{{ section.id | escape }}">
   <div class="container">
-    <div class="book-card">
+    <div class="book-card{% if s.show_image != false %} book-card--photo{% endif %}">
+      {% if bt_img != '' %}<div class="book-card__photo"><img src="{{ bt_img | image_width: 960 | escape }}" {% assign bt_widths = '320,480,640,960,1280' %}{% assign bt_sizes = '(min-width: 768px) 560px, 100vw' %}{% render 'pic-srcset', src: bt_img, widths: bt_widths, sizes: bt_sizes %} alt="{{ s.image_alt | escape }}" width="1280" height="560" loading="lazy" decoding="async"></div>{% elsif s.show_image != false %}<div class="book-card__photo"><img src="{{ 'booking-card.webp' | asset_url }}" alt="" width="1280" height="560" loading="lazy" decoding="async"></div>{% endif %}
       <span class="book-card__icon">{% render 'icon', name: 'calendar', icon_size: 28 %}</span>
       <div class="book-card__text">
         <h2 class="section-title" id="book-{{ section.id | escape }}">{{ s.title | default: 'Book a table' | escape }}</h2>
@@ -24,6 +26,9 @@
   "settings": [
     { "type": "text", "id": "title", "label": "Title", "default": "Eating in? Book a table" },
     { "type": "textarea", "id": "text", "label": "Text", "default": "Choose your branch, day and time. We'll save your table." },
+    { "type": "checkbox", "id": "show_image", "label": "Show a picture", "default": true },
+    { "type": "image_picker", "id": "image", "label": "Picture (wide, 1280 × 560)", "info": "Use a photo of your own tables. Until you add one, a sample picture is shown." },
+    { "type": "text", "id": "image_alt", "label": "What the picture shows", "default": "" },
     { "type": "paragraph", "content": "Shows once you have added tables in your dashboard. The button and its colours are in Theme settings, Table booking." }
   ],
   "presets": [{ "name": "Book a table", "category": "Bookings" }]

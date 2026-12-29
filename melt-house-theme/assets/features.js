@@ -953,7 +953,7 @@
     $("#closed-dialog-title", dlg).focus();
   }
 
-  // For booking.js, which signs a guest in as part of the booking.
+  // For the TapToBite booking window, which signs a guest in as part of the booking.
   window.mhSession = {
     token: token,
     refresh: refreshSession,
