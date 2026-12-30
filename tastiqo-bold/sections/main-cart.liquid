@@ -35,11 +35,13 @@
           <div data-tb-co-address hidden>
             <h3 class="tb-field__label">Delivery address</h3>
             <div data-tb-co-addresses></div>
+            <div class="tb-locate" data-tb-co-pin tabindex="-1" hidden></div>
             <details class="tb-newaddr" data-tb-co-newaddr>
               <summary>+ Add a new address</summary>
               <form data-tb-co-addr-form novalidate>
                 <label class="tb-field"><span class="tb-field__label">House / street</span><input name="address_line1" autocomplete="address-line1" required maxlength="200" placeholder="House 12, Street 4, Block B"></label>
                 <label class="tb-field"><span class="tb-field__label">Nearest landmark <span class="tb-fine">(optional)</span></span><input name="address_line2" autocomplete="address-line2" maxlength="200"></label>
+                <label class="tb-field" data-tb-co-postcode hidden><span class="tb-field__label"><span data-tb-co-postcode-label>Postcode</span></span><input name="postal_code" autocomplete="postal-code" autocapitalize="characters" maxlength="12"></label>
                 <label class="tb-field"><span class="tb-field__label">Notes for the rider <span class="tb-fine">(optional)</span></span><input name="delivery_notes" maxlength="200" placeholder="Ring the bell twice"></label>
                 <div class="tb-locate">
                   <button type="button" class="tb-btn tb-btn--secondary tb-btn--sm" data-tb-co-geo>{% render 'icon', name: 'locate' %} Locate me</button>
@@ -117,7 +119,7 @@
           <div data-tb-co-adjustments></div>
           <div class="tb-sumrow tb-sumrow--total"><span>Estimated total</span><strong data-tb-co-total></strong></div>
           <p class="tb-co-earn" data-tb-co-earn hidden></p>
-          <p class="tb-fine">Final prices, taxes and fees are confirmed when you place the order.</p>
+          <p class="tb-fine">If the total changes before you order, we will show you the new one first.</p>
           <p class="tb-notice" data-tb-co-minorder hidden></p>
           {%- unless restaurant.is_open -%}<p class="tb-notice tb-notice--warn">We're closed right now. {% render 'open-status', is_open: restaurant.is_open, hours: restaurant.hours %}</p>{%- endunless -%}
           <label class="tb-field"><span class="tb-field__label">Note for the kitchen <span class="tb-fine">(optional)</span></span><textarea rows="2" maxlength="300" data-tb-co-notes></textarea></label>
